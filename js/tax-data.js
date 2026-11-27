@@ -225,7 +225,7 @@
                 rateByYear: { 2023: 0.0058 }, source: 'RCW 50B.04.080 (0.58% of all wages)', verified: VERIFIED
             },
             {
-                id: 'waPfml', label: 'WA Paid Family & Medical Leave', basis: 'gross', capToSsWageBase: true,
+                id: 'waPfml', label: 'WA Paid Family & Medical Leave', basis: 'gross', capToSsWageBase: true, optOutField: 'paidLeaveEmployerPaid',
                 rateByYear: { 2024: 0.0074 * 0.7143, 2025: 0.0092 * 0.7143, 2026: 0.0113 * 0.7143, 2027: 0.012 * 0.707 },
                 source: 'paidleave.wa.gov — 2027: 1.2% total, employees pay 70.7%. 2024–2026 employee share approximated at 71.43%.',
                 verified: VERIFIED
@@ -233,7 +233,7 @@
         ],
         CA: [
             {
-                id: 'caSdi', label: 'CA State Disability Insurance (SDI)', basis: 'fica', capToSsWageBase: false,
+                id: 'caSdi', label: 'CA State Disability Insurance (SDI)', basis: 'fica', capToSsWageBase: false, optOutField: 'paidLeaveEmployerPaid',
                 rateByYear: { 2024: 0.011, 2025: 0.012, 2026: 0.013, 2027: 0.014 },
                 source: 'EDD — 2027 rate 1.4%, no wage ceiling since 2024', verified: VERIFIED
             }

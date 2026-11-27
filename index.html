@@ -36,6 +36,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></symbol>
     <symbol id="i-compare" viewBox="0 0 24 24"><path d="M7 4v12M7 16l-3-3M7 16l3-3M17 20V8M17 8l-3 3M17 8l3 3"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
@@ -326,6 +327,11 @@
                                         <span class="hint">Spouse's paycheck, side income, support — after tax</span>
                                     </div>
                                     <div class="field">
+                                        <label for="otherTaxableIncome">Other taxable income / year</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="otherTaxableIncome" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                        <span class="hint">Taxed but nothing withheld: imputed income, ESPP sale income, interest</span>
+                                    </div>
+                                    <div class="field">
                                         <label for="rothCatchUp">Catch-up must be Roth?</label>
                                         <select id="rothCatchUp" onchange="calculate();">
                                             <option value="auto" selected>Auto (from your pay)</option>
@@ -334,6 +340,7 @@
                                         </select>
                                     </div>
                                     <label class="toggle-row full hidden" id="waCaresExemptRow"><input type="checkbox" class="switch" id="waCaresExempt" onchange="calculate();"> I'm exempt from WA Cares</label>
+                                    <label class="toggle-row full hidden" id="paidLeaveEmployerPaidRow" title="Some employers cover this through an approved voluntary plan. If it isn't on your pay stub, turn this on."><input type="checkbox" class="switch" id="paidLeaveEmployerPaid" onchange="calculate();"> <span id="paidLeaveEmployerPaidLabel">My employer pays my paid-leave premium</span></label>
                                 </div>
                             </div>
                         </div>
@@ -733,7 +740,7 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-share"/></svg></div>
-                                <div><div class="panel-title">Save & share</div><div class="panel-desc">Presets stay in this browser. Links carry your numbers in the URL — share carefully.</div></div>
+                                <div><div class="panel-title">Save & share</div><div class="panel-desc">Your plan saves automatically in this browser. Name a plan to keep a copy; back up to a file to keep it anywhere.</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="inline-form">
@@ -741,6 +748,13 @@
                                     <button class="btn primary" onclick="savePresetFromUI();">Save</button>
                                 </div>
                                 <div class="preset-list" id="presetList"></div>
+                                <div class="divider"></div>
+                                <div class="btn-row">
+                                    <button class="btn" onclick="downloadBackup();"><svg class="icon"><use href="#i-download"/></svg>Download backup</button>
+                                    <button type="button" class="btn" onclick="document.getElementById('backupUpload').click();"><svg class="icon"><use href="#i-upload"/></svg>Restore backup</button>
+                                    <input type="file" id="backupUpload" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-hidden="true" onchange="restoreBackup(this);">
+                                </div>
+                                <div class="hint" style="margin-top: 0.5rem;">One file with this plan and every saved plan. Keep it in OneDrive or similar to move between devices or recover after clearing your browser.</div>
                                 <div class="divider"></div>
                                 <button class="btn" onclick="copyShareLink();"><svg class="icon"><use href="#i-share"/></svg>Copy share link</button>
                             </div>

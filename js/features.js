@@ -73,7 +73,7 @@ function validateAllInputs() {
         ['healthFsa', 0, 50000, 'Health FSA'], ['dcfsa', 0, 50000, 'Dependent care FSA'], ['healthPremiums', 0, 50000, 'Premiums'],
         ['w4Extra', 0, 50000, 'W-4 extra'], ['age', 14, 110, 'Age'], ['children', 0, 20, 'Children'], ['otherDependents', 0, 20, 'Dependents'],
         ['localTax', 0, 10, 'Local tax %'], ['spouseWages', 0, 10000000, 'Spouse wages'], ['spouseWithholding', 0, 5000000, 'Spouse withholding'],
-        ['otherMonthlyIncome', 0, 1000000, 'Other income'],
+        ['otherMonthlyIncome', 0, 1000000, 'Other income'], ['otherTaxableIncome', 0, 50000000, 'Other taxable income'],
         ['itemSalt', 0, 10000000, 'Taxes'], ['itemMortgage', 0, 10000000, 'Mortgage interest'],
         ['itemCharitable', 0, 10000000, 'Charitable gifts'], ['itemOther', 0, 10000000, 'Other itemized']
     ];
@@ -113,6 +113,8 @@ function collectFormState() {
 // Older presets/links (before benefit toggles existed) — turn on what has values,
 // and move employer-specific deduction fields into "Other deductions".
 function migrateLegacyState(state) {
+    // Fields added after v2: older saves get explicit defaults rather than keeping what's on screen
+    state = Object.assign({ otherTaxableIncome: '', paidLeaveEmployerPaid: false }, state);
     if (state.v >= 2) return state;
     const n = v => parseCurrency(v);
     // Fields added in v2 get explicit defaults so the current form's values don't leak into the loaded plan
@@ -364,6 +366,48 @@ function fallbackCopyToClipboard(text) {
 }
 
 // ============================================================
+// Backup file (current plan + saved plans) — survives a cleared browser or a new device
+// ============================================================
+function downloadBackup() {
+    const data = { app: 'budget-builder', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), current: collectFormState(), presets: readPresets() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `budget-builder-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast('Backup downloaded — it contains your pay details, so keep it private', 4000);
+}
+
+function restoreBackup(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const done = () => { input.value = ''; };
+    if (file.size > 5 * 1024 * 1024) { showToast("That file is too big to be a Budget Builder backup"); done(); return; }
+    file.text().then(text => {
+        const data = JSON.parse(text);
+        if (!data || data.app !== 'budget-builder' || !data.current || typeof data.current !== 'object') throw new Error('not a backup');
+        if (!confirm('Replace the plan on screen with this backup? Saved plans with the same names are replaced too.')) return;
+        const presets = readPresets();
+        let restored = 0;
+        if (data.presets && typeof data.presets === 'object') {
+            for (const [name, p] of Object.entries(data.presets)) {
+                const key = String(name).trim().slice(0, 80);
+                if (!key || ['__proto__', 'constructor', 'prototype'].includes(key) || !p || typeof p.state !== 'object') continue;
+                presets[key] = { state: p.state, savedAt: typeof p.savedAt === 'string' ? p.savedAt : new Date().toISOString() };
+                restored++;
+            }
+        }
+        try { localStorage.setItem('budget-presets', JSON.stringify(presets)); } catch (e) { /* storage unavailable */ }
+        renderPresetList();
+        applyFormState(data.current);
+        showToast(`Restored your plan${restored ? ` and ${restored} saved plan${restored === 1 ? '' : 's'}` : ''}`);
+    }).catch(() => showToast("That file isn't a Budget Builder backup")).finally(done);
+}
+
+// ============================================================
 // What-If
 // ============================================================
 function openWhatIf() {
@@ -400,9 +444,12 @@ function closeWhatIf() {
 
 // Runs the shared engine with the current form plus the scenario's overrides
 function computeScenarioResults(salary, contrib401kPct, afterTax401kPct, filingStatus, stateCode, hsaPP, esppPct) {
+    // "Employer pays paid leave" describes the current job's state program, not a different state's
+    const sameState = stateCode === document.getElementById('state').value;
     const plan = BudgetEngine.computePlan(readInputs({
         salary, deferralPct: contrib401kPct, afterTaxPct: afterTax401kPct, filingStatus, state: stateCode,
-        hsaPerPaycheck: hsaPP, esppPct
+        hsaPerPaycheck: hsaPP, esppPct,
+        paidLeaveEmployerPaid: sameState && document.getElementById('paidLeaveEmployerPaid').checked
     }));
     const T = plan.totals;
     return {

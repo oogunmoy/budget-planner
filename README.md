@@ -9,13 +9,13 @@ A paycheck, tax and budget planner that works out every paycheck of the year —
 | | |
 |---|---|
 | **Overview** | KPIs (take-home per paycheck, spendable per month, left over, refund/tax due, saved this year), where each paycheck goes, take-home across the year, things to watch |
-| **Income** | Salary or hourly · weekly / biweekly / twice-a-month / monthly on real pay dates · bonus and RSU vests · household (age, children, spouse's wages for joint returns, other income) · W-4 settings |
+| **Income** | Salary or hourly · weekly / biweekly / twice-a-month / monthly on real pay dates · bonus and RSU vests · household (age, children, spouse's wages for joint returns, other take-home income, other taxable income with nothing withheld) · state programs (WA Cares exemption, employer-paid WA Paid Leave / CA SDI) · W-4 settings |
 | **Benefits** | Turn on only what you have: retirement plan (401(k)/403(b)/457/TSP — pre-tax or Roth, match with an optional % of pay cap and year-end true-up, employer non-elective contribution, after-tax/mega backdoor), health insurance premiums, HSA (self/family, 55+ catch-up), FSA, ESPP, and any other payroll deduction with its tax treatment |
 | **Budget** | Bills, Spending, Savings goals and **Giving** — monthly, against your average take-home |
 | **Debt** | Avalanche vs. snowball and target payoff dates using your monthly surplus |
 | **Taxes** | What's withheld vs. what you'll owe, with the reasons (RSUs withheld at 22%, two incomes on a joint return, Additional Medicare, credit phase-outs…), plus itemized deductions |
 | **Cash flow** | Month-by-month surplus with a running balance, the before/after max-out comparison, and a table of every paycheck |
-| **Data & settings** | Tax figures with sources and check dates, presets, share links, Excel export, theme, install |
+| **Data & settings** | Tax figures with sources and check dates, saved plans, backup/restore file, share links, Excel export, theme, install |
 
 ### Works for any W-2 job
 Every benefit is optional and the defaults are neutral. Match formulas such as "100% up to 4%" or "50% of everything", employer contributions without a match, hourly pay, health premiums (Section 125), and custom deductions — pre-tax, pre-tax without FICA, after-tax or charity — cover most employers' paystubs. Not modeled: self-employment/1099 income, investment income, AMT, tips/overtime deductions and pensions.
@@ -64,7 +64,7 @@ No build step. ExcelJS is loaded from a CDN only when you export.
 
 ## Privacy
 
-Your plan is autosaved in this browser's local storage so it's there next time; presets are too. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start over** in Settings clears the autosave.
+Your plan is autosaved in this browser's local storage so it's there next time; saved plans are too. That storage belongs to one browser on one device, so use **Download backup** (Data & settings) for a JSON file with the current plan and every saved plan — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start over** in Settings clears the autosave.
 
 ## Limitations
 

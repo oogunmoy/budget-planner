@@ -157,6 +157,29 @@
         close(p.totals.programs.waPfml, 100000 * 0.012 * 0.707);
         const q = plan({ year: 2027, salary: 100000, state: 'WA', waCaresExempt: true });
         eq(q.totals.programs.waCares, undefined, 'exempt removes WA Cares');
+        const r = plan({ year: 2027, salary: 100000, state: 'WA', paidLeaveEmployerPaid: true });
+        eq(r.totals.programs.waPfml, undefined, 'employer-paid plan removes WA Paid Leave');
+        close(r.totals.programs.waCares, 580, 0.01, 'WA Cares still applies');
+        const s = plan({ year: 2027, salary: 100000, state: 'CA', paidLeaveEmployerPaid: true });
+        eq(s.totals.programs.caSdi, undefined, 'employer-paid plan removes CA SDI');
+    });
+
+    test('other taxable income is taxed at the top with nothing withheld', () => {
+        const base = plan({ salary: 150000 });
+        const p = plan({ salary: 150000, otherTaxableIncome: 5000 });
+        close(p.liability.agi - base.liability.agi, 5000, 0.01, 'AGI');
+        close(p.refund.federalWithheld, base.refund.federalWithheld, 0.01, 'no extra withholding');
+        // $150k single: taxable income sits in the 24% bracket
+        close(p.refund.federal - base.refund.federal, -1200, 1, 'refund drops by 24%');
+        ok(p.refund.drivers.some(d => /Other taxable income/.test(d.label) && Math.abs(d.amount + 1200) < 1), 'driver explains it');
+        close(p.cash.annualTakeHome, base.cash.annualTakeHome, 0.01, 'not cash');
+        // Joint return: spouse, other-income and bonus slices don't overlap
+        const j = plan({ salary: 100000, filingStatus: 'married_jointly', spouseWages: 100000, otherTaxableIncome: 10000, bonusAnnual: 20000 });
+        ok(!j.refund.drivers.some(d => /timing/.test(d.label)), 'drivers add up without a reconciliation line');
+        // Interest isn't earned income, so it can't raise the refundable child credit
+        const k0 = plan({ salary: 12000, filingStatus: 'head_of_household', children: 2 });
+        const k1 = plan({ salary: 12000, filingStatus: 'head_of_household', children: 2, otherTaxableIncome: 8000 });
+        ok(k1.liability.credits.refundable <= k0.liability.credits.refundable + 0.01, 'refundable credit not raised by other income');
     });
 
     // ---------- Withholding vs. liability ----------

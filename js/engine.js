@@ -59,9 +59,12 @@
         spouseFedWithholding: 0,
         spouseWithholdingKnown: false,
         otherMonthlyIncome: 0,
+        // Taxable but nothing withheld: imputed income, ESPP sale income, interest, side work.
+        otherTaxableIncome: 0,
         itemized: { salt: 0, mortgage: 0, charitable: 0, other: 0 },
         localTaxPct: 0,
         waCaresExempt: false,
+        paidLeaveEmployerPaid: false,
         monthlyExpenses: 0
     };
 
@@ -464,7 +467,8 @@
             supplementalNet: supplemental.reduce((s, p) => s + p.net, 0),
             supplementalCash: supplemental.filter(s => s.cash).reduce((s, p) => s + p.net, 0),
             rsuNetShares: supplemental.filter(s => s.kind === 'rsu' && !s.cash).reduce((s, p) => s + p.net, 0),
-            otherIncome: inp.otherMonthlyIncome * 12
+            otherIncome: inp.otherMonthlyIncome * 12,
+            otherTaxableIncome: inp.otherTaxableIncome
         };
         totals.preTaxDeductions = totals.preTax401k + totals.hsaEmployee + totals.healthFsa + totals.dcfsa + totals.healthPremiums + totals.customSection125 + totals.customPreTax;
         totals.postTaxDeductions = totals.roth401k + totals.afterTax + totals.espp + totals.customPostTax + totals.charityPayroll;
@@ -473,12 +477,13 @@
 
         // ---- What you actually owe (Form 1040 approximation) ----
         const spouseWages = fs === 'married_jointly' ? inp.spouseWages : 0;
-        const agi = totals.fedTaxableWages + spouseWages;
+        const otherTaxable = inp.otherTaxableIncome;
+        const agi = totals.fedTaxableWages + spouseWages + otherTaxable;
         const married = fs === 'married_jointly' || fs === 'married_separately';
         const standard = B.standardDeduction[fs] + (age >= C.ages.senior ? (married ? B.additional65.married : B.additional65.unmarried) : 0);
-        const ownStateTax = stateIncomeTax(inp.state, totals.stateTaxableWages, fs, dependents);
-        const stateLiability = stateIncomeTax(inp.state, totals.stateTaxableWages + spouseWages, fs, dependents);
-        const localLiability = (totals.stateTaxableWages + spouseWages) * inp.localTaxPct / 100;
+        const ownStateTax = stateIncomeTax(inp.state, totals.stateTaxableWages + otherTaxable, fs, dependents);
+        const stateLiability = stateIncomeTax(inp.state, totals.stateTaxableWages + otherTaxable + spouseWages, fs, dependents);
+        const localLiability = (totals.stateTaxableWages + otherTaxable + spouseWages) * inp.localTaxPct / 100;
         // Assume the spouse's own paycheck covers the state/local tax their wages add.
         const spouseStateWithheld = (stateLiability - ownStateTax) + spouseWages * inp.localTaxPct / 100;
 
@@ -526,8 +531,9 @@
         const nonrefundable = Math.min(ctc + odc, ordinaryTax);
         const ctcApplied = Math.min(ctc, nonrefundable);
         const odcApplied = nonrefundable - ctcApplied;
+        // The refundable part is capped by earned income (wages), not by interest or other income.
         const actc = Math.min(ctc + odc - nonrefundable, inp.children * CR.refundableChildTaxCredit,
-            ctcRule.refundableRate * Math.max(0, agi - ctcRule.refundableEarnedIncomeFloor));
+            ctcRule.refundableRate * Math.max(0, totals.fedTaxableWages + spouseWages - ctcRule.refundableEarnedIncomeFloor));
         const incomeTax = ordinaryTax - ctcApplied - odcApplied - actc;
         const addlMedicareOwed = C.fica.addlMedicareRate * Math.max(0, totals.medicareWages + spouseWages - C.fica.addlMedicareThreshold[fs]);
         const spouseAddlWithheld = C.fica.addlMedicareRate * Math.max(0, spouseWages - C.fica.addlMedicareWithholdingThreshold);
@@ -536,7 +542,7 @@
             : 0;
 
         const liability = {
-            agi, standard, itemized, useItemized, saltPaid, saltAllowed, saltCap, itemizedReduction37,
+            agi, otherTaxableIncome: otherTaxable, standard, itemized, useItemized, saltPaid, saltAllowed, saltCap, itemizedReduction37,
             senior, nonItemizerCharitable, deduction, taxableIncome, ordinaryTax,
             marginalRate: marginalRate(taxableIncome, rates),
             credits: { childTaxCredit: ctcApplied, otherDependentCredit: odcApplied, refundable: actc, total: ctcApplied + odcApplied + actc },
@@ -553,7 +559,7 @@
             ? spouseIncomeTax + (addlMedicareOwed - ownAddlMedicare) + (stateLiability - ownStateTax) + spouseWages * inp.localTaxPct / 100
             : 0;
         liability.total = liability.householdTotal - liability.spouseShare;
-        liability.effectiveRate = totals.gross > 0 ? liability.total / totals.gross : 0;
+        liability.effectiveRate = totals.gross + otherTaxable > 0 ? liability.total / (totals.gross + otherTaxable) : 0;
 
         // ---- Refund / amount due ----
         const fedWithheld = totals.fedWithholding + totals.addlMedicare + spouseFedWithheld + spouseAddlWithheld;
@@ -568,11 +574,16 @@
             drivers.push({ label: `Spouse's job: ${inp.spouseWithholdingKnown ? 'their withholding' : 'estimated withholding'} vs. the tax their wages add on a joint return`, amount: spouseFedWithheld - spouseIncomeTax });
         }
         const supTaxable = supplemental.reduce((s, x) => s + x.fedTaxable, 0);
+        // Stack the slices (spouse on top, then other income, then bonus/RSUs) so each driver
+        // is priced at the brackets it actually lands in and none overlap.
+        const belowSpouse = Math.max(0, taxableIncome - spouseWages);
+        const belowOther = Math.max(0, belowSpouse - otherTaxable);
         if (supTaxable > 0) {
             // Tax actually caused by bonus/RSU income (it lands in your top brackets) vs. what was withheld
-            const incremental = ordinaryTax - bracketTax(Math.max(0, taxableIncome - supTaxable), rates);
+            const incremental = bracketTax(belowOther, rates) - bracketTax(Math.max(0, belowOther - supTaxable), rates);
             drivers.push({ label: `Bonus/RSUs withheld at a flat ${Math.round(C.supplementalWithholding.rate * 100)}% but taxed at up to ${Math.round(liability.marginalRate * 100)}%`, amount: totals.fedWithholdingSupplemental - incremental });
         }
+        if (otherTaxable > 0) drivers.push({ label: 'Other taxable income with nothing withheld', amount: -(bracketTax(belowSpouse, rates) - bracketTax(belowOther, rates)) });
         if (useItemized) drivers.push({ label: 'Itemized deductions (not in payroll withholding)', amount: bracketTax(taxableIncome + itemized - standard, rates) - ordinaryTax });
         if (liability.credits.total > 0 && !inp.w4ClaimDependents) drivers.push({ label: 'Credits not claimed on W-4', amount: liability.credits.total });
         if (inp.w4ClaimDependents && w4Credits > 0 && Math.abs(liability.credits.total - w4Credits) > 1) {

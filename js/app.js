@@ -9,11 +9,11 @@ const FORM_FIELDS = [
     'bonusAnnual', 'bonusMonth', 'rsuAnnual', 'rsuSchedule',
     'contrib401k', 'deferralType', 'employerMatch', 'matchCapPct', 'employerContrib', 'afterTax401k', 'espp', 'esppDiscount',
     'hsaPerPaycheck', 'hsaEmployer', 'hsaCoverage', 'healthFsa', 'dcfsa', 'healthPremiums',
-    'age', 'children', 'otherDependents', 'rothCatchUp', 'localTax', 'spouseWages', 'spouseWithholding', 'otherMonthlyIncome',
+    'age', 'children', 'otherDependents', 'rothCatchUp', 'localTax', 'spouseWages', 'spouseWithholding', 'otherMonthlyIncome', 'otherTaxableIncome',
     'itemSalt', 'itemMortgage', 'itemCharitable', 'itemOther', 'taxYear'
 ];
 const FEATURE_FIELDS = ['hasBonus', 'hasRsu', 'has401k', 'hasHealth', 'hasHsa', 'hasFsa', 'hasEspp', 'hasCustom'];
-const CHECKBOX_FIELDS = ['bonus401k', 'rsuAsCash', 'w4Dependents', 'w4Step2', 'waCaresExempt', 'matchTrueUp', 'givingDeductible'].concat(FEATURE_FIELDS);
+const CHECKBOX_FIELDS = ['bonus401k', 'rsuAsCash', 'w4Dependents', 'w4Step2', 'waCaresExempt', 'paidLeaveEmployerPaid', 'matchTrueUp', 'givingDeductible'].concat(FEATURE_FIELDS);
 const BUDGET_CATEGORIES = ['bills', 'spending', 'savings', 'giving'];
 const VIEWS = ['overview', 'income', 'benefits', 'budget', 'debt', 'taxes', 'cashflow', 'settings'];
 
@@ -357,6 +357,7 @@ function readInputs(overrides) {
         spouseFedWithholding: parseCurrency(spouseWh),
         spouseWithholdingKnown: spouseWh !== '',
         otherMonthlyIncome: curVal('otherMonthlyIncome'),
+        otherTaxableIncome: curVal('otherTaxableIncome'),
         itemized: {
             salt: curVal('itemSalt'),
             mortgage: curVal('itemMortgage'),
@@ -365,6 +366,7 @@ function readInputs(overrides) {
         },
         localTaxPct: numVal('localTax'),
         waCaresExempt: isOn('waCaresExempt'),
+        paidLeaveEmployerPaid: isOn('paidLeaveEmployerPaid'),
         monthlyExpenses: BUDGET_CATEGORIES.reduce((s, c) => s + getCategoryTotal(c), 0)
     };
     return Object.assign(inputs, overrides || {});
@@ -404,6 +406,9 @@ function updateConditionalFields(plan) {
     show('rsuFields', isOn('hasRsu'));
     show('spouseFields', inp.filingStatus === 'married_jointly');
     show('waCaresExemptRow', inp.state === 'WA');
+    const leaveProgram = (TAX_DATA.STATE_PAYROLL[inp.state] || []).find(p => p.optOutField === 'paidLeaveEmployerPaid');
+    show('paidLeaveEmployerPaidRow', !!leaveProgram);
+    if (leaveProgram) $('paidLeaveEmployerPaidLabel').textContent = `My employer pays my ${leaveProgram.label} premium`;
     show('panel401k', isOn('has401k'));
     show('panelHealth', isOn('hasHealth'));
     show('panelHsa', isOn('hasHsa'));
@@ -801,7 +806,8 @@ function renderTaxes(plan) {
         <details class="disclosure">
             <summary>How your ${plan.year} federal tax is figured</summary>
             <div class="stat-list">
-                ${statRow(L.agi > T.fedTaxableWages ? 'W-2 wages (you + spouse)' : 'W-2 wages (after pre-tax deductions)', fmt0(L.agi))}
+                ${statRow(L.agi - L.otherTaxableIncome > T.fedTaxableWages ? 'W-2 wages (you + spouse)' : 'W-2 wages (after pre-tax deductions)', fmt0(L.agi - L.otherTaxableIncome))}
+                ${L.otherTaxableIncome > 0 ? statRow('Other taxable income', fmt0(L.otherTaxableIncome)) : ''}
                 ${statRow(ded, '−' + fmt0(L.deduction), L.useItemized ? { sub: `SALT ${fmt0(L.saltPaid)} paid, ${fmt0(L.saltAllowed)} allowed` } : {})}
                 ${L.senior > 0 ? statRow('Senior deduction (65+)', '−' + fmt0(L.senior)) : ''}
                 ${L.nonItemizerCharitable > 0 ? statRow('Charitable deduction (non-itemizer)', '−' + fmt0(L.nonItemizerCharitable)) : ''}
