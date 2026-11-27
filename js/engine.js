@@ -40,6 +40,8 @@
         esppPct: 0,
         esppDiscountPct: 15,
         esppBonus: false,
+        // Optional: the most your plan actually lets you put in per year (overrides the estimate below)
+        esppAnnualMax: 0,
         hsaPerPaycheck: 0,
         hsaEmployerAnnual: 0,
         hsaCoverage: 'self',
@@ -227,7 +229,8 @@
         const hsaEmployeeCap = Math.max(0, hsaLimit - hsaEmployerAnnual);
         const dcfsaLimit = fs === 'married_separately' ? F.dependentCareMfs : F.dependentCare;
         const dcfsaAnnual = Math.min(inp.dcfsaAnnual, dcfsaLimit);
-        const esppCap = C.esppAnnualLimit * (1 - inp.esppDiscountPct / 100);
+        // The $25,000 limit counts shares at the price when each purchase period starts; with a flat price that's this many dollars.
+        const esppCap = inp.esppAnnualMax > 0 ? inp.esppAnnualMax : C.esppAnnualLimit * (1 - inp.esppDiscountPct / 100);
         const w4Credits = inp.w4ClaimDependents ? inp.children * CR.childTaxCredit + inp.otherDependents * CR.otherDependentCredit : 0;
         const baseWithholdingStd = (B.withholdingStandardDeduction || B.standardDeduction)[fs];
         // W-4 Step 2 (multiple jobs / working spouse): Pub. 15-T halves the bracket widths and standard amount.
@@ -682,7 +685,7 @@
             const after = dates.filter(d => d >= raiseFrom).length;
             notes.push(`Salary changes from ${money(inp.salary)} to ${money(inp.raiseSalary)} on ${MONTHS[inp.raiseMonth - 1]} 1 (${after} of ${n} paychecks at the new rate) — ${money(annualSalary)} for the year.`);
         }
-        if (esppCapped) notes.push(`ESPP reaches ${money(esppCap)} (the $25,000 purchase limit at a ${inp.esppDiscountPct}% discount) and stops with the ${fmtDate(esppStop)} paycheck; take-home goes up after that.`);
+        if (esppCapped) notes.push(`ESPP reaches ${money(esppCap)} (${inp.esppAnnualMax > 0 ? "the yearly maximum you entered" : `the $25,000 purchase limit at a ${inp.esppDiscountPct}% discount`}) and stops with the ${fmtDate(esppStop)} paycheck; take-home goes up after that.`);
         if (hsaCapped) notes.push(`HSA payroll contributions stop at ${money(hsaEmployeeCap)} so you plus your employer stay within the ${money(hsaLimit)} limit.`);
         if (missedMatch > 1) warnings.push(`Your match is capped at ${inp.matchCapPct}% of each paycheck, so maxing out early leaves about ${money(missedMatch)} of match on the table. Spread contributions across the year, or turn on "year-end true-up" if your plan has one.`);
         if (matchTrueUp > 1) notes.push(`Year-end true-up adds ${money(matchTrueUp)} of match that front-loading would otherwise miss.`);
@@ -720,6 +723,20 @@
             phase1Average: monthlyEquivalent(phase1),
             phase2Average: monthlyEquivalent(phase2)
         };
+
+        // ---- Does the budget fit? On average, and month by month ----
+        const shortMonths = inp.monthlyExpenses > 0 ? monthly.filter(m => m.cashFlow < -0.5) : [];
+        const contiguous = shortMonths.every((m, i) => i === 0 || m.index === shortMonths[i - 1].index + 1);
+        cash.shortMonths = shortMonths.map(m => m.index);
+        cash.shortMonthsLabel = !shortMonths.length ? ''
+            : shortMonths.length === 1 ? shortMonths[0].name
+            : contiguous ? `${shortMonths[0].name}–${shortMonths[shortMonths.length - 1].name}` : shortMonths.map(m => m.name).join(', ');
+        cash.leanestMonth = shortMonths.length ? shortMonths.reduce((a, b) => (b.takeHome < a.takeHome ? b : a)) : null;
+        if (inp.monthlyExpenses > 0 && cash.annualSurplus < -0.5) {
+            warnings.push(`Your ${money(inp.monthlyExpenses)} monthly budget is more than your average take-home (${money(cash.monthlyAverage)}) — about ${money(-cash.annualSurplus / 12)} short every month.`);
+        } else if (shortMonths.length) {
+            warnings.push(`Your budget fits on average, but take-home is less than it in ${shortMonths.length} month${shortMonths.length === 1 ? '' : 's'} (${cash.shortMonthsLabel}). You'd need about ${money(cash.bufferNeeded)} set aside at the start of the year to cover them — see Cash flow.`);
+        }
 
         const takeHomes = paychecks.map(p => p.takeHome);
         const summary = {

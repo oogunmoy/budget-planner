@@ -43,7 +43,28 @@ It's a static site, so any static host works. All calculation happens in the bro
 | **Azure Static Web Apps** | Free tier, custom domain, preview URLs for pull requests, and optional sign-in if you want it private |
 | **Cloudflare Pages / Netlify / Vercel** | Free tiers, preview deployments, custom domains |
 | **Install as an app** | From any of the above (https), use **Install as an app** in Settings or the browser's install icon — opens in its own window and works offline |
-| **Just the file** | Open `index.html` from disk; everything works except offline install |
+| **Just the file** | Open `index.html` from disk; everything works except offline install and OneDrive sync |
+
+## OneDrive sync
+
+Signed-in users get their current plan and saved plans on every device. Everything lives in **their own OneDrive**, in `Apps/Budget Builder/budget-builder.json`; the browser talks to Microsoft Graph directly, so there's still no Budget Builder server. The app asks only for `Files.ReadWrite.AppFolder`, which reaches that one folder and nothing else in OneDrive.
+
+- Edits sync a few seconds after you stop typing, and again whenever you come back to the tab.
+- If two devices change the same thing, the newer change wins. Saved plans from both devices are kept, and deleting a plan deletes it everywhere.
+- The first time a device signs in, the plan from OneDrive replaces the one on screen; the device's old plan is kept as a saved plan, so nothing is lost.
+- Offline edits are kept and sent when you're back online. Sign-ins on a phone may need renewing every day or so; your changes wait on the device until you do.
+
+### Turning it on (once, for whoever hosts the app)
+
+Sync needs a free app registration in Microsoft Entra so Microsoft knows which site is asking. It takes about 10 minutes and needs an Azure account (the free one is fine; it may ask for a card to verify you, but nothing here costs money).
+
+1. Sign in to [entra.microsoft.com](https://entra.microsoft.com) with a **personal** Microsoft account → **Entra ID → App registrations → New registration**.
+2. Name: **Budget Builder** (this becomes the OneDrive folder name). Supported account types: **Personal accounts only**.
+3. Redirect URI: platform **Single-page application (SPA)**, URI `https://<you>.github.io/<repo>/auth.html`. Then in **Authentication** add `https://<you>.github.io/<repo>/` as a second SPA URI (used when a phone blocks the sign-in popup). For local testing also add `http://localhost:8765/auth.html` and `http://localhost:8765/`.
+4. **API permissions → Add → Microsoft Graph → Delegated → `Files.ReadWrite.AppFolder`**. No secret or certificate is needed.
+5. Copy the **Application (client) ID** from **Overview** into `clientId` in `js/sync-config.js` and publish.
+
+To allow work or school accounts as well, choose "Any Entra ID tenant + personal accounts" in step 2 and set `authority` to `https://login.microsoftonline.com/common` — their organization may need to approve the app.
 
 ## Project layout
 
@@ -56,15 +77,16 @@ It's a static site, so any static host works. All calculation happens in the bro
 | `js/charts.js` | Small SVG charts, no dependencies |
 | `js/app.js` | Reads the form, runs the engine, renders the views |
 | `js/debt.js`, `js/excel-export.js`, `js/features.js` | Debt planner, Excel export, presets/share/What-If/theme/autosave/start-up |
+| `js/sync-config.js`, `js/sync-core.js`, `js/sync.js`, `auth.html` | OneDrive sync: settings, merge rules, sign-in + Graph calls, sign-in landing page |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Installable app + offline support |
-| `tests/` | Engine tests — open `tests/index.html`, or `node tests/run-node.mjs` |
+| `tests/` | Engine and sync tests — open `tests/index.html`, or `node tests/run-node.mjs` |
 | `scripts/check-tax-updates.mjs` | Checks irs.gov for newly published figures (used by the workflow) |
 
-No build step. ExcelJS is loaded from a CDN only when you export.
+No build step. ExcelJS is loaded from a CDN only when you export, and Microsoft's sign-in library (MSAL.js, pinned with an integrity hash) only when you use sync.
 
 ## Privacy
 
-Your plan is autosaved in this browser's local storage so it's there next time; saved plans are too. That storage belongs to one browser on one device, so use **Download backup** (Data & settings) for a JSON file with the current plan and every saved plan — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start over** in Settings clears the autosave.
+Your plan is autosaved in this browser's local storage so it's there next time; saved plans are too. With **OneDrive sync** on, the same data is also kept in your own OneDrive (see above) and nowhere else. Without it, use **Download backup** (Data & settings) for a JSON file with the current plan and every saved plan — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start over** in Settings clears the autosave.
 
 ## Limitations
 

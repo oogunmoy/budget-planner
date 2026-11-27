@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const context = vm.createContext({ console });
-for (const file of ['../js/tax-data.js', '../js/engine.js', 'engine.test.js']) {
+for (const file of ['../js/tax-data.js', '../js/engine.js', '../js/sync-core.js', 'engine.test.js', 'sync.test.js']) {
     vm.runInContext(readFileSync(join(here, file), 'utf8'), context, { filename: file });
 }
 

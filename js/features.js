@@ -68,7 +68,7 @@ function validateAllInputs() {
         ['bonusAnnual', 0, 10000000, 'Bonus'], ['rsuAnnual', 0, 50000000, 'RSU value'],
         ['contrib401k', 0, 100, '401(k) %'], ['employerMatch', 0, 300, 'Match %'], ['matchCapPct', 0, 100, 'Match cap %'],
         ['employerContrib', 0, 25, 'Employer contribution %'], ['afterTax401k', 0, 100, 'After-tax %'],
-        ['espp', 0, 15, 'ESPP %'], ['esppDiscount', 0, 15, 'ESPP discount %'],
+        ['espp', 0, 15, 'ESPP %'], ['esppDiscount', 0, 15, 'ESPP discount %'], ['esppMax', 0, 100000, 'ESPP yearly max'],
         ['hsaPerPaycheck', 0, 50000, 'HSA'], ['hsaEmployer', 0, 50000, 'HSA employer'],
         ['healthFsa', 0, 50000, 'Health FSA'], ['dcfsa', 0, 50000, 'Dependent care FSA'], ['healthPremiums', 0, 50000, 'Premiums'],
         ['w4Extra', 0, 50000, 'W-4 extra'], ['age', 14, 110, 'Age'], ['children', 0, 20, 'Children'], ['otherDependents', 0, 20, 'Dependents'],
@@ -117,7 +117,7 @@ function migrateLegacyState(state) {
     // Fields added after v2: older saves get explicit defaults rather than keeping what's on screen
     state = Object.assign({
         otherTaxableIncome: '', paidLeaveEmployerPaid: false,
-        hasRaise: false, raiseSalary: '', raiseMonth: '9', esppBonus: false, targetRefund: '', priorYearTax: '', priorYearAgi: ''
+        hasRaise: false, raiseSalary: '', raiseMonth: '9', esppBonus: false, esppMax: '', targetRefund: '', priorYearTax: '', priorYearAgi: ''
     }, state);
     if (state.v >= 2) return state;
     const n = v => parseCurrency(v);
@@ -212,15 +212,37 @@ function applyFormState(raw) {
     calculate();
 }
 
-// Keep the current plan between visits (this browser only).
+// Keep the current plan between visits (this browser only; OneDrive sync copies it elsewhere).
 let autosaveTimer = null;
 let autosaveReady = false;
+// A plan opened from a share link is shown but isn't the saved plan until it's edited
+let sharedPlanOpen = false;
+function isSharedPlanOpen() { return sharedPlanOpen; }
 function scheduleAutosave() {
     if (!autosaveReady) return;
     clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(() => {
-        try { localStorage.setItem('bb-current', JSON.stringify(collectFormState())); } catch (e) { /* storage unavailable */ }
-    }, 400);
+    autosaveTimer = setTimeout(writeAutosave, 400);
+}
+
+// Only a real change gets a new timestamp, so sync can tell which device edited last
+function writeAutosave() {
+    autosaveTimer = null;
+    try {
+        const json = JSON.stringify(collectFormState());
+        if (json === localStorage.getItem('bb-current')) return;
+        localStorage.setItem('bb-current', json);
+        localStorage.setItem('bb-current-at', new Date().toISOString());
+    } catch (e) { return; /* storage unavailable */ }
+    sharedPlanOpen = false;
+    markSyncDirty();
+}
+
+function flushAutosave() {
+    if (autosaveTimer) { clearTimeout(autosaveTimer); writeAutosave(); }
+}
+
+function markSyncDirty() {
+    if (window.BBSync) BBSync.markDirty();
 }
 
 function resetAll() {
@@ -253,12 +275,22 @@ function readPresets() {
     try { return JSON.parse(localStorage.getItem('budget-presets') || '{}') || {}; } catch (e) { return {}; }
 }
 
+// Deleted plan names with when they were deleted, so sync doesn't bring them back
+function readDeletedPresets() {
+    try { return JSON.parse(localStorage.getItem('bb-presets-deleted') || '{}') || {}; } catch (e) { return {}; }
+}
+
 function savePreset(name) {
     if (!name || !name.trim()) return;
+    const key = name.trim().slice(0, 80);
+    if (['__proto__', 'constructor', 'prototype'].includes(key)) { showToast('Pick a different name'); return; }
     const presets = readPresets();
-    presets[name.trim()] = { state: collectFormState(), savedAt: new Date().toISOString() };
+    presets[key] = { state: collectFormState(), savedAt: new Date().toISOString() };
     localStorage.setItem('budget-presets', JSON.stringify(presets));
+    const deleted = readDeletedPresets();
+    if (deleted[key]) { delete deleted[key]; localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted)); }
     renderPresetList();
+    markSyncDirty();
 }
 
 function loadPreset(name) {
@@ -272,7 +304,11 @@ function deletePreset(name) {
     const presets = readPresets();
     delete presets[name];
     localStorage.setItem('budget-presets', JSON.stringify(presets));
+    const deleted = readDeletedPresets();
+    deleted[name] = new Date().toISOString();
+    localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted));
     renderPresetList();
+    markSyncDirty();
 }
 
 function renderPresetList() {
@@ -334,9 +370,12 @@ function loadFromURL() {
     try {
         const hash = location.hash.slice(1);
         if (!hash || hash.length < 10) return false;
+        // A Microsoft sign-in response, not a shared plan — OneDrive sync handles it
+        if (/(^|&)(code|error)=/.test(hash) && /(^|&)state=/.test(hash)) return false;
         const state = JSON.parse(decodeURIComponent(escape(atob(hash))));
         if (state && (state.annualSalary !== undefined || state.hourlyRate !== undefined)) {
             applyFormState(state);
+            try { sharedPlanOpen = localStorage.getItem('bb-current') !== JSON.stringify(collectFormState()); } catch (e) { sharedPlanOpen = true; }
             // Drop the hash so later edits (autosaved) win on reload
             history.replaceState(null, '', location.pathname + location.search);
             showToast('Loaded a shared plan');
@@ -393,20 +432,31 @@ function restoreBackup(input) {
     file.text().then(text => {
         const data = JSON.parse(text);
         if (!data || data.app !== 'budget-builder' || !data.current || typeof data.current !== 'object') throw new Error('not a backup');
+        // A copy of the OneDrive sync file works too: its current plan sits under .state
+        const current = data.kind === 'sync' ? data.current.state : data.current;
+        if (!current || typeof current !== 'object') throw new Error('not a backup');
         if (!confirm('Replace the plan on screen with this backup? Saved plans with the same names are replaced too.')) return;
         const presets = readPresets();
+        const deleted = readDeletedPresets();
+        // Restored plans count as saved now, so sync treats them as the newest copies
+        const now = new Date().toISOString();
         let restored = 0;
         if (data.presets && typeof data.presets === 'object') {
             for (const [name, p] of Object.entries(data.presets)) {
                 const key = String(name).trim().slice(0, 80);
                 if (!key || ['__proto__', 'constructor', 'prototype'].includes(key) || !p || typeof p.state !== 'object') continue;
-                presets[key] = { state: p.state, savedAt: typeof p.savedAt === 'string' ? p.savedAt : new Date().toISOString() };
+                presets[key] = { state: p.state, savedAt: now };
+                delete deleted[key];
                 restored++;
             }
         }
-        try { localStorage.setItem('budget-presets', JSON.stringify(presets)); } catch (e) { /* storage unavailable */ }
+        try {
+            localStorage.setItem('budget-presets', JSON.stringify(presets));
+            localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted));
+        } catch (e) { /* storage unavailable */ }
         renderPresetList();
-        applyFormState(data.current);
+        applyFormState(current);
+        markSyncDirty();
         showToast(`Restored your plan${restored ? ` and ${restored} saved plan${restored === 1 ? '' : 's'}` : ''}`);
     }).catch(() => showToast("That file isn't a Budget Builder backup")).finally(done);
 }
@@ -569,6 +619,7 @@ function init() {
     try { view = localStorage.getItem('bb-view') || 'overview'; } catch (e) { /* storage unavailable */ }
     showView(currentPlan && currentPlan.inputs.salary > 0 ? view : (view === 'overview' ? 'overview' : view));
     registerServiceWorker();
+    if (window.BBSync) BBSync.start();
 }
 
 init();

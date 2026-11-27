@@ -4,10 +4,11 @@
  * falling back to the cached copy when offline.
  * Bump CACHE when the file list changes.
  */
-const CACHE = 'budget-builder-v3';
+const CACHE = 'budget-builder-v4';
 const SHELL = [
     './',
     'index.html',
+    'auth.html',
     'css/styles.css',
     'js/tax-data.js',
     'js/engine.js',
@@ -15,6 +16,9 @@ const SHELL = [
     'js/app.js',
     'js/debt.js',
     'js/excel-export.js',
+    'js/sync-config.js',
+    'js/sync-core.js',
+    'js/sync.js',
     'js/features.js',
     'manifest.webmanifest',
     'icons/icon.svg',
@@ -39,8 +43,9 @@ self.addEventListener('fetch', event => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
     const sameOrigin = url.origin === self.location.origin;
-    const isExcelJs = url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('/exceljs@');
-    if (!sameOrigin && !isExcelJs) return;
+    // Pinned third-party libraries (Excel export, Microsoft sign-in); sign-in and OneDrive calls are never cached
+    const isLibrary = url.hostname === 'cdn.jsdelivr.net' && (url.pathname.includes('/exceljs@') || url.pathname.includes('/@azure/msal-browser@'));
+    if (!sameOrigin && !isLibrary) return;
 
     event.respondWith(
         fetch(req).then(res => {

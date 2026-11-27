@@ -8,7 +8,7 @@ const FORM_FIELDS = [
     'annualSalary', 'payType', 'hourlyRate', 'hoursPerWeek', 'filingStatus', 'state', 'payFrequency', 'w4Extra',
     'raiseSalary', 'raiseMonth', 'targetRefund', 'priorYearTax', 'priorYearAgi',
     'bonusAnnual', 'bonusMonth', 'rsuAnnual', 'rsuSchedule',
-    'contrib401k', 'deferralType', 'employerMatch', 'matchCapPct', 'employerContrib', 'afterTax401k', 'espp', 'esppDiscount',
+    'contrib401k', 'deferralType', 'employerMatch', 'matchCapPct', 'employerContrib', 'afterTax401k', 'espp', 'esppDiscount', 'esppMax',
     'hsaPerPaycheck', 'hsaEmployer', 'hsaCoverage', 'healthFsa', 'dcfsa', 'healthPremiums',
     'age', 'children', 'otherDependents', 'rothCatchUp', 'localTax', 'spouseWages', 'spouseWithholding', 'otherMonthlyIncome', 'otherTaxableIncome',
     'itemSalt', 'itemMortgage', 'itemCharitable', 'itemOther', 'taxYear'
@@ -117,11 +117,17 @@ function showView(name) {
     $('pageSub').textContent = v.dataset.sub || '';
     try { localStorage.setItem('bb-view', name); } catch (e) { /* storage unavailable */ }
     window.scrollTo(0, 0);
+    document.dispatchEvent(new CustomEvent('bb:view', { detail: name }));
 }
 
 function initNav() {
     document.querySelectorAll('.nav-item[data-view], .data-chip[data-view]').forEach(b =>
         b.addEventListener('click', () => showView(b.dataset.view)));
+    // In-text links such as "See Cash flow"
+    document.addEventListener('click', e => {
+        const a = e.target.closest('a[data-goto]');
+        if (a) { e.preventDefault(); showView(a.dataset.goto); }
+    });
 }
 
 function initSegmented() {
@@ -338,6 +344,7 @@ function readInputs(overrides) {
         esppPct: isOn('hasEspp') ? numVal('espp') : 0,
         esppDiscountPct: $('esppDiscount').value === '' ? 15 : numVal('esppDiscount'),
         esppBonus: isOn('esppBonus'),
+        esppAnnualMax: curVal('esppMax'),
         hsaPerPaycheck: isOn('hasHsa') ? curVal('hsaPerPaycheck') : 0,
         hsaEmployerAnnual: isOn('hasHsa') ? curVal('hsaEmployer') : 0,
         hsaCoverage: $('hsaCoverage').value,
@@ -457,8 +464,11 @@ function renderKpis(plan) {
     set('kpiMonthlySub', `${fmt0(C.annualTakeHome)} a year`);
     const left = C.monthlyAverage - plan.inputs.monthlyExpenses;
     set('kpiLeftover', fmt0(left));
-    setColor('kpiLeftover', left >= 0 ? 'var(--green)' : 'var(--red)');
-    set('kpiLeftoverSub', plan.inputs.monthlyExpenses > 0 ? `After a ${fmt0(plan.inputs.monthlyExpenses)} budget` : 'Add a budget to see this');
+    const lean = left >= 0 && C.shortMonths.length > 0;
+    setColor('kpiLeftover', left < 0 ? 'var(--red)' : lean ? 'var(--amber)' : 'var(--green)');
+    set('kpiLeftoverSub', plan.inputs.monthlyExpenses <= 0 ? 'Add a budget to see this'
+        : lean ? `On average · short in ${C.shortMonthsLabel}`
+        : `After a ${fmt0(plan.inputs.monthlyExpenses)} budget`);
     if (R.federal < -100) {
         set('kpiTaxLabel', 'Tax due');
         set('kpiTax', fmt0(-R.federal));
@@ -729,8 +739,15 @@ function renderBudget(plan) {
         { label: 'Unassigned', value: Math.max(0, left), color: COLORS.left }
     ];
     $('budgetDonut').innerHTML = Charts.donut(segs, { centerValue: fmt0(monthly), centerLabel: 'take-home / mo' });
+    const C = plan.cash;
+    let fitAlert = '';
+    if (left < 0) fitAlert = alertBox('bad', `Over budget by ${fmt0(-left)} a month.`);
+    else if (spent > 0 && C.shortMonths.length) {
+        const lean = C.leanestMonth;
+        fitAlert = alertBox('warn', `Fits on average, but not every month: take-home is below this budget in <strong>${C.shortMonthsLabel}</strong> (leanest: ${lean.name}, ${fmt0(lean.takeHome)}). Set aside about <strong>${fmt0(C.bufferNeeded)}</strong> — for example from last year's bonus — to cover those months. <a href="#" data-goto="cashflow">See Cash flow</a>`);
+    }
     $('budgetLegend').innerHTML = monthly > 0 || spent > 0
-        ? Charts.donutLegend(segs, Math.max(monthly, spent)) + (left < 0 ? alertBox('bad', `Over budget by ${fmt0(-left)} a month.`) : '')
+        ? Charts.donutLegend(segs, Math.max(monthly, spent)) + fitAlert
         : '<div class="empty-note">Add your pay and some budget items.</div>';
     $('budgetDesc').textContent = monthly > 0 ? `${fmt0(monthly)} average monthly take-home` : 'Compared with your average monthly take-home';
 
@@ -742,6 +759,7 @@ function renderBudget(plan) {
         statRow('Savings goals', '−' + fmt0(cats.savings)) +
         statRow('Giving', '−' + fmt0(cats.giving), { sub: plan.totals.gross > 0 && cats.giving > 0 ? `${pct(cats.giving * 12 / plan.totals.gross)} of gross pay` : '' }) +
         statRow(left >= 0 ? 'Unassigned' : 'Over budget', fmt0(left), { cls: 'total', color: left >= 0 ? 'var(--green)' : 'var(--red)' }) +
+        (spent > 0 && C.leanestMonth ? statRow(`Leanest month (${C.leanestMonth.name})`, fmt0(C.leanestMonth.takeHome - spent), { sub: `${fmt0(C.leanestMonth.takeHome)} take-home that month`, color: 'var(--amber)' }) : '') +
         (payrollSaving > 0 ? `<div class="hint" style="margin-top: 0.6rem;">You're also saving ${fmt0(payrollSaving)}/month through payroll (401(k), HSA, employer money) — already taken out before take-home.</div>` : '');
 
     const L = plan.liability, D = plan.yearData.deductions;

@@ -35,6 +35,7 @@
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19h10.5a4.5 4.5 0 0 0 .6-8.96A6.5 6.5 0 0 0 5.6 9.1 5 5 0 0 0 7 19z"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></symbol>
     <symbol id="i-compare" viewBox="0 0 24 24"><path d="M7 4v12M7 16l-3-3M7 16l3-3M17 20V8M17 8l-3 3M17 8l3 3"/></symbol>
@@ -80,6 +81,7 @@
             <button class="nav-item" data-view="settings"><svg class="icon"><use href="#i-settings"/></svg><span>Settings</span></button>
         </nav>
         <div class="sidebar-foot">
+            <button class="data-chip hidden" id="syncChip" data-view="settings" title="OneDrive sync"><span class="dot"></span><span id="syncChipText">OneDrive sync</span></button>
             <button class="data-chip" id="dataChip" data-view="settings" title="Where the tax numbers come from"><span class="dot"></span><span id="dataChipText">Tax data</span></button>
         </div>
     </aside>
@@ -529,6 +531,11 @@
                                         <div class="affix has-suf"><input type="number" id="esppDiscount" placeholder="15" value="15" min="0" max="15" step="1" oninput="calculate();"><span class="suf">%</span></div>
                                     </div>
                                     <label class="toggle-row full"><input type="checkbox" class="switch" id="esppBonus" onchange="calculate();"> ESPP also comes out of my bonus</label>
+                                    <div class="field full">
+                                        <label for="esppMax">Most you can put in per year (optional)</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="esppMax" inputmode="decimal" placeholder="Estimate: $25,000 × (1 − discount)" oninput="handleCurrencyInput(this); calculate();"></div>
+                                        <span class="hint">The $25,000 limit counts your shares at the price on the first day of each purchase period. If the stock rises during a period you can put in more (anything over is refunded). Enter what your plan actually took last year to match it.</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -779,6 +786,14 @@
                         <div class="panel-body" id="limitsDisplay"></div>
                     </div>
                     <div class="stack">
+                        <div class="panel" id="syncPanel">
+                            <div class="panel-head">
+                                <div class="panel-icon blue"><svg class="icon"><use href="#i-cloud"/></svg></div>
+                                <div><div class="panel-title">OneDrive sync</div><div class="panel-desc">Your plans on every device, kept in your own OneDrive</div></div>
+                                <span class="panel-meta" id="syncStatusMeta"></span>
+                            </div>
+                            <div class="panel-body" id="syncContent"></div>
+                        </div>
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-share"/></svg></div>
@@ -930,6 +945,9 @@
 <script src="js/app.js"></script>
 <script src="js/debt.js"></script>
 <script src="js/excel-export.js"></script>
+<script src="js/sync-config.js"></script>
+<script src="js/sync-core.js"></script>
+<script src="js/sync.js"></script>
 <script src="js/features.js"></script>
 </body>
 </html>

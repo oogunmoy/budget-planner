@@ -160,6 +160,14 @@ svg.icon { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: no
 }
 .data-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; box-shadow: 0 0 0 3px var(--green-soft); }
 .data-chip.stale .dot { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+.data-chip.off .dot { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.sync-text { margin: 0 0 0.75rem; color: var(--text-2); font-size: 0.88rem; line-height: 1.5; }
+.sync-text code { font-size: 0.82rem; }
+.sync-line { margin: 0 0 0.85rem; font-size: 0.85rem; font-weight: 600; color: var(--green); }
+.sync-line.syncing, .sync-line.pending, .sync-line.signing-in { color: var(--blue); }
+.sync-line.offline, .sync-line.reauth { color: var(--amber); }
+.sync-line.error { color: var(--red); }
+.sync-msg { margin: -0.25rem 0 0.75rem; color: var(--amber); }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 

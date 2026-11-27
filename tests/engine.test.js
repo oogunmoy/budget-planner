@@ -202,6 +202,7 @@
         close(q.totals.espp, 21250, 0.01, 'capped');
         eq(q.paychecks[23].espp, 0, 'stopped by December');
         ok(q.notes.some(t => /stops with the/.test(t)), 'note says when');
+        close(plan({ salary: 300000, esppPct: 15, esppDiscountPct: 10, esppAnnualMax: 24000 }).totals.espp, 24000, 0.01, 'your plan\'s real yearly max');
     });
 
     test('withholding check: line 4(c) for a target refund and the penalty safe harbor', () => {
@@ -377,6 +378,17 @@
         const known = plan({ salary: 100000, filingStatus: 'married_jointly', spouseWages: 100000, spouseWithholdingKnown: true, spouseFedWithholding: 20000 });
         close(known.refund.spouseWithheld, 20000);
         eq(plan({ salary: 100000, spouseWages: 100000 }).liability.agi, solo.liability.agi, 'spouse ignored unless filing jointly');
+    });
+
+    test('budget check: over on average, or only short in lean months', () => {
+        const over = plan({ salary: 60000, monthlyExpenses: 10000 });
+        ok(over.warnings.some(w => /more than your average take-home/.test(w)), 'over on average');
+        // Front-loading 401(k) makes early paychecks small: fine on average, short early in the year
+        const lean = plan({ salary: 200000, deferralPct: 50, monthlyExpenses: 7000 });
+        ok(lean.cash.annualSurplus > 0, 'fits on average');
+        ok(lean.cash.shortMonths.length > 0 && lean.cash.shortMonths[0] === 0, 'January is short');
+        ok(lean.cash.bufferNeeded > 0 && lean.warnings.some(w => /fits on average, but/.test(w)), 'warns with a buffer');
+        eq(plan({ salary: 200000, monthlyExpenses: 5000 }).cash.shortMonths.length, 0, 'steady pay covers every month');
     });
 
     test('other monthly income flows into cash flow only', () => {
