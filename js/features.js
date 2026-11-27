@@ -1,162 +1,151 @@
-// ============================================================
-// FEATURE: Dark/Light Theme Toggle
-// ============================================================
-function toggleTheme() {
-    document.body.classList.toggle('light');
-    const isLight = document.body.classList.contains('light');
-    localStorage.setItem('budget-theme', isLight ? 'light' : 'dark');
-    const icon = document.getElementById('themeIcon');
-    if (icon) icon.textContent = isLight ? '☀️' : '🌙';
-}
-
-function loadTheme() {
-    const saved = localStorage.getItem('budget-theme');
-    if (saved === 'light') {
-        document.body.classList.add('light');
-        const icon = document.getElementById('themeIcon');
-        if (icon) icon.textContent = '☀️';
-    }
-}
+/*
+ * Budget Builder — app features: theme, validation, autosave, presets, share links,
+ * What-If, print, install-as-app, and start-up.
+ */
 
 // ============================================================
-// FEATURE: Input Validation
+// Theme (system / light / dark)
+// ============================================================
+function getThemeMode() {
+    try { return localStorage.getItem('bb-theme') || 'system'; } catch (e) { return 'system'; }
+}
+
+function applyTheme() {
+    const mode = getThemeMode();
+    const dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    const btn = document.getElementById('themeBtn');
+    if (btn) btn.innerHTML = `<svg class="icon"><use href="#i-${dark ? 'sun' : 'moon'}"/></svg>`;
+    const sel = document.getElementById('themeMode');
+    if (sel) sel.value = mode;
+    if (typeof syncSegmented === 'function') syncSegmented();
+    if (currentPlan) calculate(); // charts pick up the new palette
+}
+
+function setThemeMode(mode) {
+    try { localStorage.setItem('bb-theme', mode); } catch (e) { /* storage unavailable */ }
+    applyTheme();
+}
+
+function cycleTheme() {
+    setThemeMode(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+}
+
+// ============================================================
+// Input validation
 // ============================================================
 function validateInput(el, min, max, fieldName) {
     if (!el) return true;
-    const parent = el.closest('.form-group') || el.parentElement;
-
-    // Remove existing error state
+    const parent = el.closest('.field') || el.parentElement;
     el.classList.remove('input-error');
     const existing = parent.querySelector('.error-tooltip');
     if (existing) existing.remove();
+    if (el.value === '' || el.value === undefined) return true;
 
-    let val;
-    if (el.type === 'number') {
-        val = parseFloat(el.value);
-    } else {
-        val = parseCurrency(el.value);
-    }
-
-    if (el.value === '' || el.value === undefined) return true; // empty is ok
-
+    const val = el.type === 'number' ? parseFloat(el.value) : parseCurrency(el.value);
     let errorMsg = null;
-    if (isNaN(val)) {
-        errorMsg = `${fieldName} must be a number`;
-    } else if (val < min) {
-        errorMsg = `${fieldName} must be at least ${min}`;
-    } else if (val > max) {
-        errorMsg = `${fieldName} must be at most ${max.toLocaleString()}`;
-    }
+    if (isNaN(val)) errorMsg = `${fieldName} must be a number`;
+    else if (val < min) errorMsg = `${fieldName} must be at least ${min}`;
+    else if (val > max) errorMsg = `${fieldName} must be at most ${max.toLocaleString()}`;
 
     if (errorMsg) {
         el.classList.add('input-error');
         const tooltip = document.createElement('div');
         tooltip.className = 'error-tooltip';
         tooltip.textContent = errorMsg;
-        parent.style.position = 'relative';
         parent.appendChild(tooltip);
-        // Auto-remove tooltip after 4 seconds
-        setTimeout(() => {
-            tooltip.remove();
-        }, 4000);
+        setTimeout(() => tooltip.remove(), 4000);
         return false;
     }
     return true;
 }
 
 function validateAllInputs() {
-    // Clear all existing validation errors first
     document.querySelectorAll('.input-error').forEach(el => el.classList.remove('input-error'));
     document.querySelectorAll('.error-tooltip').forEach(el => el.remove());
-
     const rules = [
-        ['annualSalary', 0, 10000000, 'Salary'],
-        ['bonusAnnual', 0, 10000000, 'Bonus'],
-        ['rsuAnnual', 0, 50000000, 'RSU value'],
-        ['contrib401k', 0, 100, '401(k) %'],
-        ['employerMatch', 0, 300, 'Employer Match %'],
-        ['afterTax401k', 0, 100, 'After-Tax 401(k) %'],
-        ['espp', 0, 15, 'ESPP %'],
-        ['esppDiscount', 0, 15, 'ESPP discount %'],
-        ['hsaPerPaycheck', 0, 50000, 'HSA'],
-        ['hsaEmployer', 0, 50000, 'HSA Employer'],
-        ['healthFsa', 0, 50000, 'Health FSA'],
-        ['dcfsa', 0, 50000, 'Dependent care FSA'],
-        ['w4Extra', 0, 50000, 'W-4 Extra'],
-        ['addInsurance', 0, 50000, 'AD&D Insurance'],
-        ['otherPreTax', 0, 50000, 'Other Pre-Tax'],
-        ['legalPlan', 0, 50000, 'Legal Plan'],
-        ['ltdOffset', 0, 50000, 'LTD Offset'],
-        ['age', 14, 110, 'Age'],
-        ['children', 0, 20, 'Children'],
-        ['otherDependents', 0, 20, 'Other dependents'],
-        ['localTax', 0, 10, 'Local tax %'],
-        ['itemSalt', 0, 10000000, 'Property & other state taxes'],
-        ['itemMortgage', 0, 10000000, 'Mortgage interest'],
-        ['itemCharitable', 0, 10000000, 'Charitable gifts'],
-        ['itemOther', 0, 10000000, 'Other itemized']
+        ['annualSalary', 0, 10000000, 'Salary'], ['hourlyRate', 0, 5000, 'Hourly rate'], ['hoursPerWeek', 0, 100, 'Hours'],
+        ['bonusAnnual', 0, 10000000, 'Bonus'], ['rsuAnnual', 0, 50000000, 'RSU value'],
+        ['contrib401k', 0, 100, '401(k) %'], ['employerMatch', 0, 300, 'Match %'], ['matchCapPct', 0, 100, 'Match cap %'],
+        ['employerContrib', 0, 25, 'Employer contribution %'], ['afterTax401k', 0, 100, 'After-tax %'],
+        ['espp', 0, 15, 'ESPP %'], ['esppDiscount', 0, 15, 'ESPP discount %'],
+        ['hsaPerPaycheck', 0, 50000, 'HSA'], ['hsaEmployer', 0, 50000, 'HSA employer'],
+        ['healthFsa', 0, 50000, 'Health FSA'], ['dcfsa', 0, 50000, 'Dependent care FSA'], ['healthPremiums', 0, 50000, 'Premiums'],
+        ['w4Extra', 0, 50000, 'W-4 extra'], ['age', 14, 110, 'Age'], ['children', 0, 20, 'Children'], ['otherDependents', 0, 20, 'Dependents'],
+        ['localTax', 0, 10, 'Local tax %'], ['spouseWages', 0, 10000000, 'Spouse wages'], ['spouseWithholding', 0, 5000000, 'Spouse withholding'],
+        ['otherMonthlyIncome', 0, 1000000, 'Other income'],
+        ['itemSalt', 0, 10000000, 'Taxes'], ['itemMortgage', 0, 10000000, 'Mortgage interest'],
+        ['itemCharitable', 0, 10000000, 'Charitable gifts'], ['itemOther', 0, 10000000, 'Other itemized']
     ];
-    let allValid = true;
-    for (const [id, min, max, label] of rules) {
-        allValid = validateInput(document.getElementById(id), min, max, label) && allValid;
-    }
-    return allValid;
+    let ok = true;
+    for (const [id, min, max, label] of rules) ok = validateInput(document.getElementById(id), min, max, label) && ok;
+    return ok;
 }
 
 // ============================================================
-// FEATURE: Save/Load Presets
+// Form state (presets, share links, autosave)
 // ============================================================
 function collectFormState() {
-    const state = {};
-
-    FORM_FIELDS.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) state[id] = el.value;
-    });
-    CHECKBOX_FIELDS.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) state[id] = el.checked;
-    });
-
-    // Budget items (bills, spending, savings)
+    const state = { v: 2 };
+    FORM_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) state[id] = el.value; });
+    CHECKBOX_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) state[id] = el.checked; });
     state.budgetItems = {};
-    ['bills', 'spending', 'savings'].forEach(cat => {
-        const items = [];
-        const list = document.getElementById(cat + 'List');
-        if (list) {
-            list.querySelectorAll('.list-item').forEach(item => {
-                const inputs = item.querySelectorAll('input');
-                items.push({ name: inputs[0] ? inputs[0].value : '', amount: inputs[1] ? inputs[1].value : '' });
-            });
-        }
-        state.budgetItems[cat] = items;
+    BUDGET_CATEGORIES.forEach(cat => {
+        state.budgetItems[cat] = [...document.getElementById(cat + 'List').querySelectorAll('.list-item')].map(item => {
+            const inputs = item.querySelectorAll('input');
+            return { name: inputs[0].value, amount: inputs[1].value };
+        });
     });
-
-    // Debts
+    state.customDeductions = getCustomDeductions().map(d => ({ name: d.name, amount: d.amount ? String(d.amount) : '', kind: d.kind }));
     state.debts = [];
     document.getElementById('debtList').querySelectorAll('.debt-item:not(#debt-header)').forEach(row => {
         const inputs = row.querySelectorAll('input');
         const selects = row.querySelectorAll('select');
         state.debts.push({
-            name: inputs[0] ? inputs[0].value : '',
-            type: selects[0] ? selects[0].value : 'other',
-            balance: inputs[1] ? inputs[1].value : '',
-            apr: inputs[2] ? inputs[2].value : '',
-            minPay: inputs[3] ? inputs[3].value : '',
-            targetDate: inputs[4] ? inputs[4].value : ''
+            name: inputs[0] ? inputs[0].value : '', type: selects[0] ? selects[0].value : 'other',
+            balance: inputs[1] ? inputs[1].value : '', apr: inputs[2] ? inputs[2].value : '',
+            minPay: inputs[3] ? inputs[3].value : '', targetDate: inputs[4] ? inputs[4].value : ''
         });
     });
-
     return state;
 }
 
+// Older presets/links (before benefit toggles existed) — turn on what has values,
+// and move employer-specific deduction fields into "Other deductions".
+function migrateLegacyState(state) {
+    if (state.v >= 2) return state;
+    const n = v => parseCurrency(v);
+    // Fields added in v2 get explicit defaults so the current form's values don't leak into the loaded plan
+    const s = Object.assign({
+        payType: 'salary', hourlyRate: '', hoursPerWeek: '', matchCapPct: '', employerContrib: '',
+        healthPremiums: '', spouseWages: '', spouseWithholding: '', otherMonthlyIncome: '',
+        w4Step2: false, matchTrueUp: false, givingDeductible: true
+    }, state);
+    s.budgetItems = Object.assign({ giving: [] }, state.budgetItems || {});
+    s.hasBonus = n(s.bonusAnnual) > 0;
+    s.hasRsu = n(s.rsuAnnual) > 0;
+    s.has401k = true;
+    s.hasHsa = n(s.hsaPerPaycheck) > 0 || n(s.hsaEmployer) > 0;
+    s.hasFsa = n(s.healthFsa) > 0 || n(s.dcfsa) > 0;
+    s.hasEspp = n(s.espp) > 0;
+    s.hasHealth = true;
+    s.customDeductions = [
+        ['addInsurance', 'AD&D insurance', 'pretax'], ['otherPreTax', 'Other pre-tax', 'pretax'],
+        ['legalPlan', 'Legal plan', 'posttax'], ['ltdOffset', 'LTD offset', 'posttax']
+    ].filter(([k]) => n(s[k]) > 0).map(([k, name, kind]) => ({ name, amount: s[k], kind }));
+    s.hasCustom = s.customDeductions.length > 0;
+    if (s.esppDiscount === undefined && n(s.espp) > 0) s.esppDiscount = '10';
+    return s;
+}
+
 // Values are only ever assigned with .value / .checked, so shared links can't inject markup.
-function applyFormState(state) {
-    if (!state || typeof state !== 'object') return;
+function applyFormState(raw) {
+    if (!raw || typeof raw !== 'object') return;
+    const state = migrateLegacyState(raw);
 
     FORM_FIELDS.forEach(id => {
         const el = document.getElementById(id);
-        if (el && state[id] !== undefined && state[id] !== null) el.value = String(state[id]);
+        if (el && state[id] !== undefined && state[id] !== null && id !== 'taxYear') el.value = String(state[id]);
     });
     CHECKBOX_FIELDS.forEach(id => {
         const el = document.getElementById(id);
@@ -164,10 +153,9 @@ function applyFormState(state) {
     });
 
     if (state.taxYear) {
-        const raw = parseInt(state.taxYear);
+        const y = parseInt(state.taxYear);
         const range = BudgetEngine.yearRange();
-        const y = raw >= range.min && raw <= range.max ? raw : null;
-        if (y) {
+        if (y >= range.min && y <= range.max) {
             const sel = document.getElementById('taxYear');
             if (![...sel.options].some(o => parseInt(o.value) === y)) {
                 const opt = document.createElement('option');
@@ -181,66 +169,101 @@ function applyFormState(state) {
     }
 
     if (state.budgetItems) {
-        ['bills', 'spending', 'savings'].forEach(cat => {
+        BUDGET_CATEGORIES.forEach(cat => {
             const list = document.getElementById(cat + 'List');
-            if (!list) return;
+            const items = state.budgetItems[cat];
+            if (!Array.isArray(items)) return;
             list.innerHTML = '';
-            (state.budgetItems[cat] || []).forEach(item => addItem(cat, String(item.name || ''), String(item.amount || '')));
+            items.forEach(item => addItem(cat, String(item.name || ''), String(item.amount || '')));
         });
+    }
+
+    if (Array.isArray(state.customDeductions)) {
+        document.getElementById('customDeductionList').innerHTML = '';
+        state.customDeductions.forEach(d => addDeduction(String(d.name || ''), String(d.amount || ''), String(d.kind || 'pretax')));
     }
 
     if (Array.isArray(state.debts) && state.debts.length > 0) {
         const debtListEl = document.getElementById('debtList');
         debtListEl.innerHTML = '';
         debtCounter = 0;
-
         state.debts.forEach(debt => {
             addDebt();
             const rows = debtListEl.querySelectorAll('.debt-item:not(#debt-header)');
             const lastRow = rows[rows.length - 1];
-            if (lastRow) {
-                const inputs = lastRow.querySelectorAll('input');
-                const selects = lastRow.querySelectorAll('select');
-                if (inputs[0]) inputs[0].value = String(debt.name || '');
-                if (selects[0]) selects[0].value = String(debt.type || 'other');
-                if (inputs[1]) inputs[1].value = String(debt.balance || '');
-                if (inputs[2]) inputs[2].value = String(debt.apr || '');
-                if (inputs[3]) inputs[3].value = String(debt.minPay || '');
-                if (inputs[4]) inputs[4].value = String(debt.targetDate || '');
-            }
+            if (!lastRow) return;
+            const inputs = lastRow.querySelectorAll('input');
+            const selects = lastRow.querySelectorAll('select');
+            if (inputs[0]) inputs[0].value = String(debt.name || '');
+            if (selects[0]) selects[0].value = String(debt.type || 'other');
+            if (inputs[1]) inputs[1].value = String(debt.balance || '');
+            if (inputs[2]) inputs[2].value = String(debt.apr || '');
+            if (inputs[3]) inputs[3].value = String(debt.minPay || '');
+            if (inputs[4]) inputs[4].value = String(debt.targetDate || '');
         });
     }
 
     calculate();
 }
 
+// Keep the current plan between visits (this browser only).
+let autosaveTimer = null;
+let autosaveReady = false;
+function scheduleAutosave() {
+    if (!autosaveReady) return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+        try { localStorage.setItem('bb-current', JSON.stringify(collectFormState())); } catch (e) { /* storage unavailable */ }
+    }, 400);
+}
+
+function resetAll() {
+    if (!confirm('Clear every field and start over? Saved presets are kept.')) return;
+    try { localStorage.removeItem('bb-current'); } catch (e) { /* storage unavailable */ }
+    document.querySelectorAll('input, select').forEach(el => {
+        if (el.closest('#whatIfModal') || el.id === 'themeMode' || el.id === 'taxYear' || el.id === 'presetNameInput') return;
+        if (el.type === 'checkbox') el.checked = el.defaultChecked;
+        else if (el.tagName === 'SELECT') {
+            const def = [...el.options].find(o => o.defaultSelected);
+            el.value = def ? def.value : (el.options[0] ? el.options[0].value : '');
+        } else if (el.type !== 'file') el.value = el.defaultValue;
+    });
+    document.getElementById('state').value = 'TX';
+    BUDGET_CATEGORIES.forEach(c => { document.getElementById(c + 'List').innerHTML = ''; });
+    document.getElementById('customDeductionList').innerHTML = '';
+    document.getElementById('debtList').innerHTML = '';
+    debtCounter = 0;
+    initBudgetItems();
+    history.replaceState(null, '', location.pathname + location.search);
+    calculate();
+    showView('overview');
+    showToast('Cleared — start with your pay');
+}
+
+// ============================================================
+// Presets
+// ============================================================
+function readPresets() {
+    try { return JSON.parse(localStorage.getItem('budget-presets') || '{}') || {}; } catch (e) { return {}; }
+}
+
 function savePreset(name) {
     if (!name || !name.trim()) return;
-    name = name.trim();
-    const presetsRaw = localStorage.getItem('budget-presets');
-    const presets = presetsRaw ? JSON.parse(presetsRaw) : {};
-    presets[name] = {
-        state: collectFormState(),
-        savedAt: new Date().toISOString()
-    };
+    const presets = readPresets();
+    presets[name.trim()] = { state: collectFormState(), savedAt: new Date().toISOString() };
     localStorage.setItem('budget-presets', JSON.stringify(presets));
     renderPresetList();
 }
 
 function loadPreset(name) {
-    const presetsRaw = localStorage.getItem('budget-presets');
-    if (!presetsRaw) return;
-    const presets = JSON.parse(presetsRaw);
+    const presets = readPresets();
     if (!presets[name]) return;
     applyFormState(presets[name].state);
-    togglePresetPanel();
-    showToast(`Loaded preset "${name}"`);
+    showToast(`Loaded "${name}"`);
 }
 
 function deletePreset(name) {
-    const presetsRaw = localStorage.getItem('budget-presets');
-    if (!presetsRaw) return;
-    const presets = JSON.parse(presetsRaw);
+    const presets = readPresets();
     delete presets[name];
     localStorage.setItem('budget-presets', JSON.stringify(presets));
     renderPresetList();
@@ -249,109 +272,81 @@ function deletePreset(name) {
 function renderPresetList() {
     const listEl = document.getElementById('presetList');
     if (!listEl) return;
-
-    const presetsRaw = localStorage.getItem('budget-presets');
-    const presets = presetsRaw ? JSON.parse(presetsRaw) : {};
+    const presets = readPresets();
     const names = Object.keys(presets).sort();
-
-    if (names.length === 0) {
-        listEl.innerHTML = '<div class="preset-empty">No saved presets yet. Save your current budget above.</div>';
+    if (!names.length) {
+        listEl.innerHTML = '<div class="preset-empty">No saved plans yet.</div>';
         return;
     }
-
     // Names go into data attributes (escaped) and are read back on click, never into inline JS
     listEl.innerHTML = names.map(name => {
         const savedAt = presets[name].savedAt ? new Date(presets[name].savedAt).toLocaleDateString() : '';
-        return `
-            <div class="preset-item">
-                <div>
-                    <span class="preset-item-name">${escapeHTML(name)}</span>
-                    <span class="preset-item-date">${escapeHTML(savedAt)}</span>
-                </div>
-                <div class="preset-item-actions">
-                    <button data-action="load" data-name="${escapeHTML(name)}">Load</button>
-                    <button class="preset-delete" data-action="delete" data-name="${escapeHTML(name)}">Delete</button>
-                </div>
+        return `<div class="preset-item">
+            <div><span class="preset-item-name">${escapeHTML(name)}</span><span class="preset-item-date">${escapeHTML(savedAt)}</span></div>
+            <div class="preset-item-actions">
+                <button data-action="load" data-name="${escapeHTML(name)}">Load</button>
+                <button class="preset-delete" data-action="delete" data-name="${escapeHTML(name)}">Delete</button>
             </div>
-        `;
+        </div>`;
     }).join('');
 }
 
 function onPresetListClick(event) {
     const btn = event.target.closest('button[data-action]');
     if (!btn) return;
-    event.stopPropagation();
     if (btn.dataset.action === 'load') loadPreset(btn.dataset.name);
     else if (btn.dataset.action === 'delete') deletePreset(btn.dataset.name);
 }
 
-function togglePresetPanel() {
-    const panel = document.getElementById('presetPanel');
-    if (panel) {
-        panel.classList.toggle('open');
-        if (panel.classList.contains('open')) {
-            renderPresetList();
-        }
-    }
-}
-
 function savePresetFromUI() {
     const input = document.getElementById('presetNameInput');
-    if (!input || !input.value.trim()) {
+    if (!input.value.trim()) {
         input.focus();
         input.classList.add('input-error');
         setTimeout(() => input.classList.remove('input-error'), 1000);
         return;
     }
     savePreset(input.value);
-    showToast(`Saved preset "${input.value.trim()}"`);
+    showToast(`Saved "${input.value.trim()}"`);
     input.value = '';
 }
 
 // ============================================================
-// FEATURE: Share via URL
+// Share via URL
 // ============================================================
+// Builds the link without changing the address bar, so a later reload uses the autosave, not this snapshot.
 function shareViaURL() {
     try {
-        const state = collectFormState();
-        const json = JSON.stringify(state);
-        const encoded = btoa(unescape(encodeURIComponent(json)));
-        window.location.hash = encoded;
-        return window.location.href;
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(collectFormState()))));
+        return location.origin + location.pathname + location.search + '#' + encoded;
     } catch (e) {
-        console.error('Error sharing via URL:', e);
         return null;
     }
 }
 
 function loadFromURL() {
     try {
-        const hash = window.location.hash.slice(1);
-        if (!hash || hash.length < 10) return;
-        const json = decodeURIComponent(escape(atob(hash)));
-        const state = JSON.parse(json);
-        if (state && state.annualSalary !== undefined) {
+        const hash = location.hash.slice(1);
+        if (!hash || hash.length < 10) return false;
+        const state = JSON.parse(decodeURIComponent(escape(atob(hash))));
+        if (state && (state.annualSalary !== undefined || state.hourlyRate !== undefined)) {
             applyFormState(state);
-            showToast('Loaded shared budget configuration');
+            // Drop the hash so later edits (autosaved) win on reload
+            history.replaceState(null, '', location.pathname + location.search);
+            showToast('Loaded a shared plan');
+            return true;
         }
     } catch (e) {
-        // Invalid hash — silently ignore
-        console.log('No valid budget state in URL hash');
+        // Not a share link
     }
+    return false;
 }
 
 function copyShareLink() {
     const url = shareViaURL();
-    if (!url) {
-        showToast('Error generating share link');
-        return;
-    }
+    if (!url) { showToast('Could not create a share link'); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(() => {
-            showToast('Share link copied to clipboard!');
-        }).catch(() => {
-            fallbackCopyToClipboard(url);
-        });
+        navigator.clipboard.writeText(url).then(() => showToast('Link copied — it contains your numbers')).catch(() => fallbackCopyToClipboard(url));
     } else {
         fallbackCopyToClipboard(url);
     }
@@ -364,64 +359,43 @@ function fallbackCopyToClipboard(text) {
     ta.style.left = '-9999px';
     document.body.appendChild(ta);
     ta.select();
-    try {
-        document.execCommand('copy');
-        showToast('Share link copied to clipboard!');
-    } catch (e) {
-        showToast('URL updated — copy it from the address bar');
-    }
+    try { document.execCommand('copy'); showToast('Link copied'); } catch (e) { showToast('Copy the link from the address bar'); }
     document.body.removeChild(ta);
 }
 
 // ============================================================
-// FEATURE: What-If Scenarios
+// What-If
 // ============================================================
 function openWhatIf() {
     const modal = document.getElementById('whatIfModal');
-    if (!modal) return;
-
-    // Populate Scenario B state dropdown
     const stateSelectB = document.getElementById('wifStateB');
-    if (stateSelectB && stateSelectB.options.length === 0) {
-        initStateDropdown(stateSelectB, document.getElementById('state').value);
-    }
+    if (stateSelectB.options.length === 0) initStateDropdown(stateSelectB, document.getElementById('state').value);
 
-    // Fill Scenario A with current values
-    const salary = document.getElementById('annualSalary').value;
-    const filing = document.getElementById('filingStatus').value;
-    const state = document.getElementById('state').value;
-    const contrib = document.getElementById('contrib401k').value || '0';
-    const afterTax = document.getElementById('afterTax401k').value || '0';
-    const hsa = document.getElementById('hsaPerPaycheck').value || '0';
-    const espp = document.getElementById('espp').value || '0';
+    const plan = currentPlan || calculate();
+    const inp = plan.inputs;
+    const filingLabels = { single: 'Single', married_jointly: 'Married filing jointly', married_separately: 'Married filing separately', head_of_household: 'Head of household' };
+    const setV = (id, v) => { document.getElementById(id).value = v; };
+    setV('wifSalaryA', inp.salary ? Math.round(inp.salary).toLocaleString('en-US') : '');
+    setV('wif401kA', inp.deferralPct + '%');
+    setV('wifAfterTaxA', inp.afterTaxPct + '%');
+    setV('wifFilingA', filingLabels[inp.filingStatus] || inp.filingStatus);
+    setV('wifStateA', TAX_DATA.STATES.list[inp.state]?.name || inp.state);
+    setV('wifHsaA', inp.hsaPerPaycheck ? String(inp.hsaPerPaycheck) : '0');
+    setV('wifEsppA', inp.esppPct + '%');
 
-    document.getElementById('wifSalaryA').value = salary;
-    document.getElementById('wif401kA').value = contrib + '%';
-    document.getElementById('wifAfterTaxA').value = afterTax + '%';
-    const filingLabels = { single: 'Single', married_jointly: 'Married Jointly', married_separately: 'Married Separately', head_of_household: 'Head of Household' };
-    document.getElementById('wifFilingA').value = filingLabels[filing] || filing;
-    document.getElementById('wifStateA').value = TAX_DATA.STATES.list[state]?.name || state;
-    document.getElementById('wifHsaA').value = hsa;
-    document.getElementById('wifEsppA').value = espp + '%';
-
-    // Pre-fill Scenario B with same values for easy editing
-    document.getElementById('wifSalaryB').value = salary;
-    document.getElementById('wif401kB').value = contrib;
-    document.getElementById('wifAfterTaxB').value = afterTax;
-    document.getElementById('wifFilingB').value = filing;
-    document.getElementById('wifStateB').value = state;
-    document.getElementById('wifHsaB').value = hsa;
-    document.getElementById('wifEsppB').value = espp;
-
-    // Clear previous results
+    setV('wifSalaryB', inp.salary ? Math.round(inp.salary).toLocaleString('en-US') : '');
+    setV('wif401kB', inp.deferralPct);
+    setV('wifAfterTaxB', inp.afterTaxPct);
+    setV('wifFilingB', inp.filingStatus);
+    setV('wifStateB', inp.state);
+    setV('wifHsaB', inp.hsaPerPaycheck || '');
+    setV('wifEsppB', inp.esppPct);
     document.getElementById('whatIfResults').innerHTML = '';
-
     modal.classList.add('open');
 }
 
 function closeWhatIf() {
-    const modal = document.getElementById('whatIfModal');
-    if (modal) modal.classList.remove('open');
+    document.getElementById('whatIfModal').classList.remove('open');
 }
 
 // Runs the shared engine with the current form plus the scenario's overrides
@@ -435,124 +409,113 @@ function computeScenarioResults(salary, contrib401kPct, afterTax401kPct, filingS
         annualTakeHome: plan.cash.annualTakeHome,
         takeHomePP: plan.summary.averageTakeHome,
         totalTaxAnnual: plan.liability.total,
-        totalTaxPP: plan.liability.total / plan.payFrequency,
-        totalSavings: T.deferralRegular + T.catchUp + T.match + T.afterTax + T.hsaEmployee + T.hsaEmployer + T.espp,
+        totalSavings: T.retirementSaved + T.espp,
         effectiveRate: plan.liability.effectiveRate * 100
     };
 }
 
 function runWhatIfComparison() {
-    // Scenario A: current values
-    const salaryA = parseCurrency(document.getElementById('annualSalary').value);
-    const contribA = parseFloat(document.getElementById('contrib401k').value) || 0;
-    const afterTaxA = parseFloat(document.getElementById('afterTax401k').value) || 0;
-    const filingA = document.getElementById('filingStatus').value;
-    const stateA = document.getElementById('state').value;
-    const hsaA = parseCurrency(document.getElementById('hsaPerPaycheck').value);
-    const esppA = parseFloat(document.getElementById('espp').value) || 0;
+    const inp = (currentPlan || calculate()).inputs;
+    const num = id => parseFloat(document.getElementById(id).value) || 0;
+    const a = computeScenarioResults(inp.salary, inp.deferralPct, inp.afterTaxPct, inp.filingStatus, inp.state, inp.hsaPerPaycheck, inp.esppPct);
+    const b = computeScenarioResults(
+        parseCurrency(document.getElementById('wifSalaryB').value), num('wif401kB'), num('wifAfterTaxB'),
+        document.getElementById('wifFilingB').value, document.getElementById('wifStateB').value,
+        parseCurrency(document.getElementById('wifHsaB').value), num('wifEsppB'));
 
-    // Scenario B: from modal
-    const salaryB = parseCurrency(document.getElementById('wifSalaryB').value);
-    const contribB = parseFloat(document.getElementById('wif401kB').value) || 0;
-    const afterTaxB = parseFloat(document.getElementById('wifAfterTaxB').value) || 0;
-    const filingB = document.getElementById('wifFilingB').value;
-    const stateB = document.getElementById('wifStateB').value;
-    const hsaB = parseCurrency(document.getElementById('wifHsaB').value);
-    const esppB = parseFloat(document.getElementById('wifEsppB').value) || 0;
-
-    const a = computeScenarioResults(salaryA, contribA, afterTaxA, filingA, stateA, hsaA, esppA);
-    const b = computeScenarioResults(salaryB, contribB, afterTaxB, filingB, stateB, hsaB, esppB);
-
-    function diffClass(val) { return val > 0 ? 'positive' : val < 0 ? 'negative' : ''; }
-    function diffStr(val) { return val > 0 ? '+' + fmt(val) : val < 0 ? fmt(val) : '—'; }
-    function diffPctStr(val) { return val > 0 ? '+' + val.toFixed(1) + '%' : val < 0 ? val.toFixed(1) + '%' : '—'; }
-
-    const thDiff = b.annualTakeHome - a.annualTakeHome;
-    const taxDiff = b.totalTaxAnnual - a.totalTaxAnnual;
-    const savDiff = b.totalSavings - a.totalSavings;
-    const rateDiff = b.effectiveRate - a.effectiveRate;
-    const ppDiff = b.takeHomePP - a.takeHomePP;
-
-    document.getElementById('whatIfResults').innerHTML = `
-        <div class="whatif-results">
-            <div class="whatif-result-card">
-                <div class="wr-label">Annual Take-Home</div>
-                <div class="wr-value" style="color: var(--accent-light);">
-                    ${fmt(a.annualTakeHome)} → ${fmt(b.annualTakeHome)}
-                </div>
-                <div class="wr-diff ${diffClass(thDiff)}">${diffStr(thDiff)}/year</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Take-Home Per Paycheck</div>
-                <div class="wr-value" style="color: var(--text);">
-                    ${fmt(a.takeHomePP)} → ${fmt(b.takeHomePP)}
-                </div>
-                <div class="wr-diff ${diffClass(ppDiff)}">${diffStr(ppDiff)}/paycheck</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Total Annual Taxes</div>
-                <div class="wr-value" style="color: var(--red);">
-                    ${fmt(a.totalTaxAnnual)} → ${fmt(b.totalTaxAnnual)}
-                </div>
-                <div class="wr-diff ${diffClass(-taxDiff)}">${diffStr(taxDiff)}/year</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Effective Tax Rate</div>
-                <div class="wr-value" style="color: var(--orange);">
-                    ${a.effectiveRate.toFixed(1)}% → ${b.effectiveRate.toFixed(1)}%
-                </div>
-                <div class="wr-diff ${diffClass(-rateDiff)}">${diffPctStr(rateDiff)}</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Total Retirement + Savings</div>
-                <div class="wr-value" style="color: var(--green);">
-                    ${fmt(a.totalSavings)} → ${fmt(b.totalSavings)}
-                </div>
-                <div class="wr-diff ${diffClass(savDiff)}">${diffStr(savDiff)}/year</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Monthly Take-Home</div>
-                <div class="wr-value" style="color: var(--blue);">
-                    ${fmt(a.annualTakeHome / 12)} → ${fmt(b.annualTakeHome / 12)}
-                </div>
-                <div class="wr-diff ${diffClass(thDiff / 12)}">${diffStr(thDiff / 12)}/month</div>
-            </div>
-        </div>
-    `;
+    const cls = v => v > 0 ? 'positive' : v < 0 ? 'negative' : '';
+    const diff = v => v > 0 ? '+' + fmt0(v) : v < 0 ? fmt0(v) : '—';
+    const card = (label, av, bv, d, unit, good) => `<div class="whatif-result-card">
+        <div class="wr-label">${label}</div>
+        <div class="wr-value">${av} → ${bv}</div>
+        <div class="wr-diff ${cls(good ? d : -d)}">${typeof d === 'number' && unit !== '%' ? diff(d) + unit : (d > 0 ? '+' : '') + d.toFixed(1) + ' pts'}</div>
+    </div>`;
+    document.getElementById('whatIfResults').innerHTML = `<div class="whatif-results">
+        ${card('Take-home per year', fmt0(a.annualTakeHome), fmt0(b.annualTakeHome), b.annualTakeHome - a.annualTakeHome, '/yr', true)}
+        ${card('Take-home per month', fmt0(a.annualTakeHome / 12), fmt0(b.annualTakeHome / 12), (b.annualTakeHome - a.annualTakeHome) / 12, '/mo', true)}
+        ${card('Average paycheck', fmt0(a.takeHomePP), fmt0(b.takeHomePP), b.takeHomePP - a.takeHomePP, '/check', true)}
+        ${card('All taxes', fmt0(a.totalTaxAnnual), fmt0(b.totalTaxAnnual), b.totalTaxAnnual - a.totalTaxAnnual, '/yr', false)}
+        ${card('Effective tax rate', a.effectiveRate.toFixed(1) + '%', b.effectiveRate.toFixed(1) + '%', b.effectiveRate - a.effectiveRate, '%', false)}
+        ${card('Saved (retirement, HSA, ESPP)', fmt0(a.totalSavings), fmt0(b.totalSavings), b.totalSavings - a.totalSavings, '/yr', true)}
+    </div>`;
 }
 
 // ============================================================
-// FEATURE: Print-Friendly View
+// Print, toast
 // ============================================================
 function printBudget() {
     window.print();
 }
-// ============================================================
-// FEATURE: Toast Notification Helper
-// ============================================================
+
 function showToast(message, duration) {
-    duration = duration || 3000;
     const toast = document.getElementById('toast');
     if (!toast) return;
     toast.textContent = message;
     toast.classList.add('show');
-    setTimeout(() => {
-        toast.classList.remove('show');
-    }, duration);
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove('show'), duration || 2600);
 }
 
 // ============================================================
-// Init (runs after every script has loaded)
+// Install as an app (PWA)
+// ============================================================
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = document.getElementById('installBtn');
+    if (btn) btn.classList.remove('hidden');
+});
+
+function installApp() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.finally(() => {
+        deferredInstallPrompt = null;
+        document.getElementById('installBtn').classList.add('hidden');
+    });
+}
+
+function registerServiceWorker() {
+    // Service workers need http(s); opening index.html from disk still works, just without offline install.
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
+    }
+}
+
+// ============================================================
+// Start-up
 // ============================================================
 function init() {
-    loadTheme();
     initStateDropdown();
     initYearDropdown();
-    initBudgetItems();
+    initSegmented();
+    initNav();
+    applyTheme();
+    if (window.matchMedia) {
+        const mq = window.matchMedia('(prefers-color-scheme: dark)');
+        (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(() => { if (getThemeMode() === 'system') applyTheme(); });
+    }
     document.getElementById('presetList').addEventListener('click', onPresetListClick);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWhatIf(); });
+
+    initBudgetItems();
     calculate();
-    loadFromURL();
+
+    let restored = loadFromURL();
+    if (!restored) {
+        try {
+            const saved = JSON.parse(localStorage.getItem('bb-current') || 'null');
+            if (saved) { applyFormState(saved); restored = true; }
+        } catch (e) { /* ignore a corrupt autosave */ }
+    }
+    autosaveReady = true;
     renderPresetList();
+
+    let view = 'overview';
+    try { view = localStorage.getItem('bb-view') || 'overview'; } catch (e) { /* storage unavailable */ }
+    showView(currentPlan && currentPlan.inputs.salary > 0 ? view : (view === 'overview' ? 'overview' : view));
+    registerServiceWorker();
 }
 
 init();

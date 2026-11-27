@@ -48,6 +48,7 @@ async function exportToExcel() {
         const bills = getItems('bills');
         const spending = getItems('spending');
         const savings = getItems('savings');
+        const giving = getItems('giving');
         const R = (n) => parseFloat(n.toFixed(2));
 
         // ===== Styles =====
@@ -196,8 +197,9 @@ async function exportToExcel() {
             ['HSA', p0.hsa, true],
             ['Health FSA', p0.healthFsa],
             ['Dependent Care FSA', p0.dcfsa],
-            ['AD&D Insurance', p0.addInsurance],
-            ['Other Pre-Tax', p0.otherPreTax]
+            ['Health Insurance Premiums', p0.healthPremiums],
+            ['Other Pre-Tax (no FICA)', p0.customSection125],
+            ['Other Pre-Tax', p0.customPreTax]
         ], 'Total Pre-Tax');
 
         waterfall('📊 TAXES', redBg, [
@@ -212,8 +214,8 @@ async function exportToExcel() {
             ['Roth 401(k)', p0.roth401k],
             ['After-Tax 401(k) (' + inp.afterTaxPct + '%)', p0.afterTax, true],
             ['ESPP (' + inp.esppPct + '%)', p0.espp, true],
-            ['Legal Plan', p0.legalPlan],
-            ['LTD Offset', p0.ltdOffset]
+            ['Other After-Tax', p0.customPostTax],
+            ['Payroll Giving', p0.charity]
         ], 'Total Post-Tax');
 
         // NET INCOME
@@ -267,10 +269,20 @@ async function exportToExcel() {
         const savT = savings.reduce((s, [, a]) => s + a, 0);
         dataRow(r, 'Total Savings', savT, null, null, { bold: true });
 
+        // Budget: Giving
+        r += 2;
+        sectionHeader(r, 1, 2, '💛 GIVING', { argb: 'FFF59E0B' });
+        r++; colHeaders(r, ['', 'Amount'], [1, 2]); r++;
+        giving.forEach(([name, amt]) => {
+            if (name) dataRow(r++, name, amt, null, null);
+        });
+        const giveT = giving.reduce((s, [, a]) => s + a, 0);
+        dataRow(r, 'Total Giving', giveT, null, null, { bold: true });
+
         // Total monthly expenses
         r += 2;
-        const totalExpenses = billsT + spendT + savT;
-        dataRow(r, 'Total Monthly Expenses', totalExpenses, null, null, { bold: true });
+        const totalExpenses = billsT + spendT + savT + giveT;
+        dataRow(r, 'Total Monthly Budget', totalExpenses, null, null, { bold: true });
 
         // ===== RIGHT SIDE: Contribution Tracker (F-I) =====
         const cr = 3;
@@ -312,7 +324,8 @@ async function exportToExcel() {
         trackerRow(tr++, 'Employee ' + (inp.deferralType === 'roth' ? 'Roth' : 'Pre-Tax') + ' (' + inp.deferralPct + '%)', T.deferralRegular, lim.deferral);
         if (lim.catchUp > 0) trackerRow(tr++, 'Catch-Up (50+)' + (lim.rothCatchUpRequired ? ' — Roth' : ''), T.catchUp, lim.catchUp);
         trackerRow(tr++, 'Employer Match (' + inp.matchPct + '% of yours)', T.match, T.match);
-        trackerRow(tr++, 'After-Tax (' + inp.afterTaxPct + '%)', T.afterTax, Math.max(T.afterTax, lim.total415 - T.deferralRegular - T.match));
+        if (T.employerContrib > 0) trackerRow(tr++, 'Employer Contribution (' + inp.employerContribPct + '%)', T.employerContrib, T.employerContrib);
+        trackerRow(tr++, 'After-Tax (' + inp.afterTaxPct + '%)', T.afterTax, Math.max(T.afterTax, lim.total415 - T.deferralRegular - T.match - T.employerContrib));
         trackerRow(tr++, 'Total 415(c)', T.total415, lim.total415);
         tr++;
         trackerRow(tr++, 'HSA (You + Employer)', T.hsaEmployee + T.hsaEmployer, lim.hsa);
@@ -573,18 +586,18 @@ async function exportToExcel() {
 
         // ===== Second sheet: every paycheck =====
         const ps = wb.addWorksheet(getUniqueName(wb, sanitizeSheetName(sheetName, ' Paychecks')));
-        const pHeaders = ['#', 'Date', 'Type', 'Gross', 'Pre-tax 401(k)', 'Roth 401(k)', 'After-tax 401(k)', 'Employer match',
-            'HSA + FSA', 'Other pre-tax', 'Federal', 'Social Security', 'Medicare', 'State + local', 'State programs', 'ESPP / legal / LTD', 'Take-home / net'];
+        const pHeaders = ['#', 'Date', 'Type', 'Gross', 'Pre-tax 401(k)', 'Roth 401(k)', 'After-tax 401(k)', 'Employer 401(k)',
+            'HSA, FSA & premiums', 'Other pre-tax', 'Federal', 'Social Security', 'Medicare', 'State + local', 'State programs', 'ESPP & other after-tax', 'Take-home / net'];
         ps.columns = pHeaders.map((h, i) => ({ width: i === 0 ? 6 : (i === 1 ? 10 : (i === 2 ? 12 : 15)) }));
         const headRow = ps.addRow(pHeaders);
         headRow.eachCell(c => { c.font = { bold: true, color: white }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: accentBg }; c.border = borders; c.alignment = { horizontal: 'center', wrapText: true }; });
         headRow.height = 30;
         const sumPrograms = obj => Object.values(obj).reduce((a, b) => a + b, 0);
-        const events = plan.paychecks.map(p => ({ t: p.date.getTime(), cells: [p.n, p.label, 'Paycheck', p.gross, p.preTax401k, p.roth401k, p.afterTax, p.match,
-                p.hsa + p.healthFsa + p.dcfsa, p.addInsurance + p.otherPreTax, p.fedWithholding, p.ss, p.medicare + p.addlMedicare,
-                p.stateWithholding + p.localWithholding, sumPrograms(p.programs), p.espp + p.legalPlan + p.ltdOffset, p.takeHome] }))
+        const events = plan.paychecks.map(p => ({ t: p.date.getTime(), cells: [p.n, p.label, 'Paycheck', p.gross, p.preTax401k, p.roth401k, p.afterTax, p.match + p.employerContrib,
+                p.hsa + p.healthFsa + p.dcfsa + p.healthPremiums, p.customPreTax + p.customSection125, p.fedWithholding, p.ss, p.medicare + p.addlMedicare,
+                p.stateWithholding + p.localWithholding, sumPrograms(p.programs), p.espp + p.customPostTax + p.charity, p.takeHome] }))
             .concat(plan.supplemental.map(s => ({ t: s.date.getTime() + 1, supp: true, cells: ['', s.dateLabel, s.kind === 'rsu' ? (s.cash ? 'RSU (sold)' : 'RSU (shares)') : 'Bonus',
-                s.amount, s.preTax401k, s.roth401k, s.afterTax, s.match, 0, 0, s.fedWithholding, s.ss, s.medicare + s.addlMedicare,
+                s.amount, s.preTax401k, s.roth401k, s.afterTax, s.match + (s.employerContrib || 0), 0, 0, s.fedWithholding, s.ss, s.medicare + s.addlMedicare,
                 s.stateWithholding + s.localWithholding, sumPrograms(s.programs), 0, s.net] })))
             .sort((a, b) => a.t - b.t);
         events.forEach((ev, idx) => {
@@ -596,9 +609,9 @@ async function exportToExcel() {
                 else if (idx % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFAFA' } };
             });
         });
-        const totalsRow = ps.addRow(['', 'Total', '', T.gross, T.preTax401k, T.roth401k, T.afterTax, T.match, T.hsaEmployee + T.healthFsa + T.dcfsa,
-            T.addInsurance + T.otherPreTax, T.fedWithholding, T.ss, T.medicare + T.addlMedicare, T.stateWithholding + T.localWithholding,
-            T.programsTotal, T.espp + T.legalPlan + T.ltdOffset, T.paycheckTakeHome + T.supplementalNet].map((v, i) => i >= 3 ? R(v) : v));
+        const totalsRow = ps.addRow(['', 'Total', '', T.gross, T.preTax401k, T.roth401k, T.afterTax, T.match + T.employerContrib, T.hsaEmployee + T.healthFsa + T.dcfsa + T.healthPremiums,
+            T.customPreTax + T.customSection125, T.fedWithholding, T.ss, T.medicare + T.addlMedicare, T.stateWithholding + T.localWithholding,
+            T.programsTotal, T.espp + T.customPostTax + T.charityPayroll, T.paycheckTakeHome + T.supplementalNet].map((v, i) => i >= 3 ? R(v) : v));
         totalsRow.eachCell((c, col) => { c.font = { bold: true }; c.border = borders; if (col >= 4) { c.numFmt = CF; c.alignment = { horizontal: 'right' }; } });
         ps.views = [{ state: 'frozen', ySplit: 1 }];
 

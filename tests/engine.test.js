@@ -266,6 +266,64 @@
         eq(p.totals.gross, 0);
     });
 
+    // ---------- Works for any employer ----------
+    test('custom payroll deductions follow their tax treatment', () => {
+        const base = plan({ salary: 100000 });
+        const s125 = plan({ salary: 100000, healthPremiums: 100 });
+        close(base.totals.fedTaxableWages - s125.totals.fedTaxableWages, 2400, 0.01, 'premiums cut income tax');
+        close(base.totals.ss - s125.totals.ss, 2400 * 0.062, 0.01, 'and FICA');
+        const pre = plan({ salary: 100000, customDeductions: [{ name: 'Commuter', amount: 100, kind: 'pretax' }] });
+        close(base.totals.fedTaxableWages - pre.totals.fedTaxableWages, 2400);
+        close(base.totals.ss, pre.totals.ss, 0.01, 'pre-tax (non-125) still pays FICA');
+        const post = plan({ salary: 100000, customDeductions: [{ name: 'Union dues', amount: 50, kind: 'posttax' }, { name: 'United Way', amount: 25, kind: 'charity' }] });
+        close(post.totals.fedTaxableWages, base.totals.fedTaxableWages, 0.01, 'post-tax does not cut taxes');
+        close(base.summary.first.takeHome - post.summary.first.takeHome, 75, 0.01);
+        close(post.totals.charityPayroll, 600);
+    });
+
+    test('legacy AD&D / legal / LTD fields from old presets still count', () => {
+        const p = plan({ salary: 100000, addInsurance: 10, legalPlan: 20, ltdOffset: 5 });
+        eq(p.inputs.customDeductions.length, 3);
+        close(p.totals.customPreTax, 240);
+        close(p.totals.customPostTax, 600);
+    });
+
+    test('match capped at a % of pay, with and without year-end true-up', () => {
+        close(plan({ salary: 100000, deferralPct: 10, matchPct: 100, matchCapPct: 4 }).totals.match, 4000);
+        const noTrueUp = plan({ salary: 200000, deferralPct: 50, matchPct: 100, matchCapPct: 6 });
+        ok(noTrueUp.missedMatch > 8000, `front-loading misses capped match (${noTrueUp.missedMatch})`);
+        ok(noTrueUp.warnings.some(w => /true-up/.test(w)));
+        const trueUp = plan({ salary: 200000, deferralPct: 50, matchPct: 100, matchCapPct: 6, matchTrueUp: true });
+        close(trueUp.totals.match, 12000);
+    });
+
+    test('employer non-elective contribution counts toward 415(c)', () => {
+        const p = plan({ salary: 100000, deferralPct: 10, matchPct: 0, employerContribPct: 3 });
+        close(p.totals.employerContrib, 3000);
+        close(p.totals.total415, 10000 + 3000);
+    });
+
+    test('two-income joint return: spouse wages, estimated withholding, W-4 Step 2', () => {
+        const solo = plan({ salary: 100000, filingStatus: 'married_jointly' });
+        const both = plan({ salary: 100000, filingStatus: 'married_jointly', spouseWages: 100000 });
+        close(both.liability.agi, solo.liability.agi + 100000);
+        ok(both.refund.federal < -1000, `both on MFJ tables under-withhold (${both.refund.federal})`);
+        ok(both.refund.drivers.some(d => /Spouse/.test(d.label)));
+        ok(both.liability.spouseShare > 0 && both.liability.householdTotal > both.liability.total, 'spouse share split out');
+        ok(both.liability.effectiveRate < 0.35, `effective rate measured on your pay (${both.liability.effectiveRate})`);
+        const step2 = plan({ salary: 100000, filingStatus: 'married_jointly', spouseWages: 100000, w4Step2: true });
+        close(step2.refund.federal, 0, 600, 'Step 2 on both W-4s roughly balances');
+        const known = plan({ salary: 100000, filingStatus: 'married_jointly', spouseWages: 100000, spouseWithholdingKnown: true, spouseFedWithholding: 20000 });
+        close(known.refund.spouseWithheld, 20000);
+        eq(plan({ salary: 100000, spouseWages: 100000 }).liability.agi, solo.liability.agi, 'spouse ignored unless filing jointly');
+    });
+
+    test('other monthly income flows into cash flow only', () => {
+        const p = plan({ salary: 60000, otherMonthlyIncome: 500 });
+        close(p.cash.annualTakeHome - plan({ salary: 60000 }).cash.annualTakeHome, 6000);
+        close(p.liability.agi, plan({ salary: 60000 }).liability.agi);
+    });
+
     function run() {
         const results = [];
         for (const t of tests) {

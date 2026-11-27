@@ -36,6 +36,7 @@ function addDebt() {
         header.innerHTML = '<span>Name</span><span>Type</span><span>Balance</span><span>APR %</span><span>Min Pay</span><span>Pay Off By</span><span></span>';
         list.insertBefore(header, list.firstChild);
     }
+    if (typeof scheduleAutosave === 'function') scheduleAutosave();
 }
 
 function getDebts() {
@@ -62,11 +63,12 @@ function getDebts() {
 }
 
 function analyzeDebt() {
+    if (typeof scheduleAutosave === 'function') scheduleAutosave();
     const debts = getDebts();
     const el = document.getElementById('debtAnalysis');
 
     if (debts.length === 0) {
-        el.innerHTML = '';
+        el.innerHTML = '<div class="empty-note">Add a debt with a balance to see your payoff plan.</div>';
         return;
     }
 

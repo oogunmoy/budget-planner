@@ -1,2158 +1,879 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Budget Builder</title>
-    <style>
-        :root {
-            --bg: #0f1117;
-            --surface: #1a1d27;
-            --surface2: #232735;
-            --border: #2e3345;
-            --text: #e4e6ef;
-            --text-dim: #8b8fa3;
-            --accent: #6c5ce7;
-            --accent-light: #a29bfe;
-            --green: #00b894;
-            --red: #e17055;
-            --orange: #fdcb6e;
-            --blue: #74b9ff;
-            --radius: 12px;
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.6;
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        header {
-            background: linear-gradient(135deg, var(--accent), #4834d4);
-            padding: 2rem;
-            text-align: center;
-            position: relative;
-        }
-
-        header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
-        header p { color: rgba(255,255,255,0.8); font-size: 0.95rem; margin-top: 0.3rem; }
-
-        .container {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 1.5rem;
-            display: grid;
-            gap: 1.5rem;
-        }
-
-        .grid-2 {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.5rem;
-        }
-
-        .card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            padding: 1.5rem;
-        }
-
-        .card h2 {
-            font-size: 1.1rem;
-            margin-bottom: 1rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-        }
-
-        .card h2 .icon {
-            width: 28px;
-            height: 28px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1rem;
-        }
-
-        .icon-income { background: rgba(108, 92, 231, 0.2); }
-        .icon-tax { background: rgba(225, 112, 85, 0.2); }
-        .icon-deductions { background: rgba(253, 203, 110, 0.2); }
-        .icon-bills { background: rgba(116, 185, 255, 0.2); }
-        .icon-spending { background: rgba(0, 184, 148, 0.2); }
-        .icon-savings { background: rgba(162, 155, 254, 0.2); }
-        .icon-summary { background: rgba(108, 92, 231, 0.2); }
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.75rem;
-            margin-bottom: 0.75rem;
-        }
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 0.3rem;
-        }
-
-        .form-group.full { grid-column: 1 / -1; }
-
-        label {
-            font-size: 0.8rem;
-            color: var(--text-dim);
-            font-weight: 500;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        input, select {
-            background: var(--surface2);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 0.6rem 0.75rem;
-            color: var(--text);
-            font-size: 0.95rem;
-            transition: border-color 0.2s;
-        }
-
-        input:focus, select:focus {
-            outline: none;
-            border-color: var(--accent);
-        }
-
-        input::placeholder { color: var(--text-dim); opacity: 0.5; }
-
-        /* Dynamic list items */
-        .list-item {
-            display: flex;
-            gap: 0.5rem;
-            align-items: center;
-            margin-bottom: 0.5rem;
-        }
-
-        .list-item input { flex: 1; }
-        .list-item input:first-child { flex: 2; }
-
-        .btn-remove {
-            background: rgba(225, 112, 85, 0.15);
-            color: var(--red);
-            border: none;
-            border-radius: 8px;
-            width: 34px;
-            height: 34px;
-            cursor: pointer;
-            font-size: 1.1rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: background 0.2s;
-        }
-
-        .btn-remove:hover { background: rgba(225, 112, 85, 0.3); }
-
-        .btn-add {
-            background: rgba(108, 92, 231, 0.15);
-            color: var(--accent-light);
-            border: 1px dashed var(--accent);
-            border-radius: 8px;
-            padding: 0.5rem;
-            width: 100%;
-            cursor: pointer;
-            font-size: 0.85rem;
-            font-weight: 500;
-            transition: background 0.2s;
-            margin-top: 0.25rem;
-        }
-
-        .btn-add:hover { background: rgba(108, 92, 231, 0.25); }
-
-        /* Summary */
-        .summary-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .summary-stat {
-            background: var(--surface2);
-            border-radius: 10px;
-            padding: 1rem;
-        }
-
-        .summary-stat .label {
-            font-size: 0.75rem;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .summary-stat .value {
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin-top: 0.2rem;
-        }
-
-        .summary-stat .sub {
-            font-size: 0.8rem;
-            color: var(--text-dim);
-            margin-top: 0.1rem;
-        }
-
-        .positive { color: var(--green); }
-        .negative { color: var(--red); }
-        .neutral { color: var(--accent-light); }
-
-        /* Breakdown bars */
-        .breakdown-item {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            margin-bottom: 0.75rem;
-        }
-
-        .breakdown-label {
-            min-width: 100px;
-            font-size: 0.85rem;
-            color: var(--text-dim);
-        }
-
-        .breakdown-bar-bg {
-            flex: 1;
-            height: 22px;
-            background: var(--surface2);
-            border-radius: 6px;
-            overflow: hidden;
-            position: relative;
-        }
-
-        .breakdown-bar {
-            height: 100%;
-            border-radius: 6px;
-            transition: width 0.5s ease;
-            min-width: 2px;
-        }
-
-        .breakdown-amount {
-            min-width: 90px;
-            text-align: right;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-
-        .bar-taxes { background: var(--red); }
-        .bar-deductions { background: var(--orange); }
-        .bar-bills { background: var(--blue); }
-        .bar-spending { background: var(--green); }
-        .bar-savings { background: var(--accent-light); }
-        .bar-remaining { background: #636e72; }
-
-        /* Paycheck summary card */
-        .paycheck-card {
-            background: linear-gradient(135deg, var(--accent), #4834d4);
-            border-radius: var(--radius);
-            padding: 1.5rem;
-            text-align: center;
-            margin-bottom: 1.5rem;
-        }
-
-        .paycheck-card .paycheck-label {
-            font-size: 0.85rem;
-            opacity: 0.85;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .paycheck-card .paycheck-amount {
-            font-size: 2.5rem;
-            font-weight: 800;
-            margin: 0.25rem 0;
-        }
-
-        .paycheck-card .paycheck-sub {
-            font-size: 0.9rem;
-            opacity: 0.75;
-        }
-
-        /* Category subtotals in budget cards */
-        .category-total {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-top: 0.75rem;
-            margin-top: 0.5rem;
-            border-top: 1px solid var(--border);
-            font-weight: 600;
-            font-size: 0.95rem;
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .grid-2 { grid-template-columns: 1fr; }
-            .form-row { grid-template-columns: 1fr; }
-            .summary-grid { grid-template-columns: 1fr; }
-            header { padding: 1.5rem 1rem; }
-            header h1 { font-size: 1.3rem; }
-            header p { font-size: 0.8rem; }
-            .container { padding: 0.75rem; gap: 1rem; }
-            .card { padding: 1rem; }
-            .card h2 { font-size: 1rem; }
-            .paycheck-card .paycheck-amount { font-size: 1.8rem; }
-            .breakdown-label { min-width: 70px; font-size: 0.75rem; }
-            .breakdown-amount { min-width: 70px; font-size: 0.78rem; }
-            input, select { font-size: 16px; } /* prevents iOS zoom on focus */
-            .list-item { gap: 0.35rem; }
-            .list-item input:first-child { flex: 1.5; }
-            #helpBtn { position: static !important; margin-top: 0.75rem; display: inline-block; padding: 0.4rem 0.8rem; font-size: 0.78rem; }
-            .guide-panel { margin: 0.5rem !important; padding: 1.25rem !important; max-height: 95vh !important; border-radius: 12px !important; }
-        }
-
-        /* Section subtotal inline */
-        .section-total-inline {
-            font-size: 0.9rem;
-            color: var(--text-dim);
-            font-weight: 400;
-            margin-left: auto;
-        }
-
-        /* 401k Front-Load Section */
-        .frontload-timeline {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            margin-top: 1rem;
-        }
-
-        .phase-card {
-            background: var(--surface2);
-            border-radius: 10px;
-            padding: 1.2rem;
-            position: relative;
-            border-left: 4px solid var(--accent);
-        }
-
-        .phase-card.phase-after {
-            border-left-color: var(--green);
-        }
-
-        .phase-card .phase-title {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-dim);
-            margin-bottom: 0.5rem;
-            font-weight: 600;
-        }
-
-        .phase-card .phase-amount {
-            font-size: 1.4rem;
-            font-weight: 700;
-        }
-
-        .phase-card .phase-detail {
-            font-size: 0.8rem;
-            color: var(--text-dim);
-            margin-top: 0.3rem;
-        }
-
-        .progress-tracker {
-            margin-top: 1.2rem;
-        }
-
-        .progress-label {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.8rem;
-            margin-bottom: 0.4rem;
-        }
-
-        .progress-label .left { color: var(--text-dim); }
-        .progress-label .right { font-weight: 600; }
-
-        .progress-bar-outer {
-            height: 18px;
-            background: var(--surface2);
-            border-radius: 9px;
-            overflow: hidden;
-            position: relative;
-        }
-
-        .progress-bar-inner {
-            height: 100%;
-            border-radius: 9px;
-            transition: width 0.4s ease;
-            position: relative;
-        }
-
-        .progress-bar-inner.pretax-bar {
-            background: linear-gradient(90deg, var(--accent), var(--accent-light));
-        }
-
-        .progress-bar-inner.total-bar {
-            background: linear-gradient(90deg, var(--green), #55efc4);
-        }
-
-        .progress-bar-inner.match-bar {
-            background: linear-gradient(90deg, var(--blue), #a8d8ff);
-        }
-
-        .progress-bar-inner.aftertax-bar {
-            background: linear-gradient(90deg, var(--orange), #ffeaa7);
-        }
-
-        /* Stacked progress bar segments */
-        .progress-bar-stacked {
-            display: flex;
-            height: 100%;
-        }
-
-        .progress-bar-stacked .segment {
-            height: 100%;
-            transition: width 0.4s ease;
-        }
-
-        .progress-bar-stacked .segment:first-child { border-radius: 9px 0 0 9px; }
-        .progress-bar-stacked .segment:last-child { border-radius: 0 9px 9px 0; }
-        .progress-bar-stacked .segment:only-child { border-radius: 9px; }
-
-        .segment-employee { background: linear-gradient(90deg, var(--accent), var(--accent-light)); }
-        .segment-match { background: linear-gradient(90deg, var(--blue), #a8d8ff); }
-        .segment-aftertax { background: linear-gradient(90deg, var(--orange), #ffeaa7); }
-
-        .legend {
-            display: flex;
-            gap: 1rem;
-            flex-wrap: wrap;
-            margin-top: 0.4rem;
-        }
-
-        .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
-            font-size: 0.75rem;
-            color: var(--text-dim);
-        }
-
-        .legend-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 3px;
-        }
-
-        .progress-marker {
-            font-size: 0.75rem;
-            color: var(--text-dim);
-            margin-top: 0.3rem;
-            text-align: right;
-        }
-
-        .milestone-row {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.6rem 0;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .milestone-row:last-child { border-bottom: none; }
-
-        .milestone-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.9rem;
-            flex-shrink: 0;
-        }
-
-        .milestone-icon.active { background: rgba(0, 184, 148, 0.2); }
-        .milestone-icon.pending { background: var(--surface2); }
-
-        .milestone-text { flex: 1; }
-        .milestone-text .primary { font-size: 0.9rem; font-weight: 500; }
-        .milestone-text .secondary { font-size: 0.78rem; color: var(--text-dim); }
-
-        .milestone-value {
-            font-size: 0.9rem;
-            font-weight: 600;
-            text-align: right;
-        }
-
-        .badge {
-            display: inline-block;
-            font-size: 0.7rem;
-            padding: 0.15rem 0.5rem;
-            border-radius: 10px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-
-        .badge-active { background: rgba(0,184,148,0.2); color: var(--green); }
-        .badge-pending { background: var(--surface2); color: var(--text-dim); }
-
-        @media (max-width: 768px) {
-            .frontload-timeline { grid-template-columns: 1fr; }
-            .phase-card .phase-amount { font-size: 1.1rem; }
-            .milestone-row { gap: 0.5rem; }
-            .milestone-value { font-size: 0.78rem; min-width: auto; }
-        }
-
-        /* IRS Limits editable section */
-        .limits-toggle {
-            background: none;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            color: var(--text-dim);
-            padding: 0.5rem 0.75rem;
-            font-size: 0.8rem;
-            cursor: pointer;
-            width: 100%;
-            text-align: left;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: border-color 0.2s;
-        }
-
-        .limits-toggle:hover { border-color: var(--accent); color: var(--text); }
-
-        .limits-content {
-            overflow: hidden;
-            max-height: 0;
-            transition: max-height 0.3s ease;
-        }
-
-        .limits-content.open { max-height: 300px; }
-
-        /* Cash Flow Analysis */
-        .cashflow-phases {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            margin: 1rem 0;
-        }
-
-        .cf-phase {
-            background: var(--surface2);
-            border-radius: 10px;
-            padding: 1rem;
-            border-left: 4px solid var(--accent);
-        }
-
-        .cf-phase.phase-surplus { border-left-color: var(--green); }
-        .cf-phase.phase-deficit { border-left-color: var(--red); }
-
-        .cf-phase .cf-title {
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-dim);
-            font-weight: 600;
-        }
-
-        .cf-phase .cf-amount {
-            font-size: 1.3rem;
-            font-weight: 700;
-            margin: 0.3rem 0;
-        }
-
-        .cf-phase .cf-detail {
-            font-size: 0.78rem;
-            color: var(--text-dim);
-            line-height: 1.5;
-        }
-
-        .cf-annual-card {
-            background: linear-gradient(135deg, #00b894, #00cec9);
-            border-radius: var(--radius);
-            padding: 1.25rem;
-            text-align: center;
-            margin-bottom: 1rem;
-        }
-
-        .cf-annual-card .cf-label {
-            font-size: 0.8rem;
-            opacity: 0.85;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .cf-annual-card .cf-big {
-            font-size: 2rem;
-            font-weight: 800;
-            margin: 0.2rem 0;
-        }
-
-        .cf-annual-card .cf-sub {
-            font-size: 0.85rem;
-            opacity: 0.75;
-        }
-
-        .cf-buffer-bar {
-            background: var(--surface2);
-            border-radius: 10px;
-            padding: 1rem;
-            margin-top: 1rem;
-        }
-
-        .cf-month-grid {
-            display: grid;
-            grid-template-columns: repeat(12, 1fr);
-            gap: 4px;
-            margin-top: 0.75rem;
-        }
-
-        .cf-month {
-            text-align: center;
-            padding: 0.4rem 0.2rem;
-            border-radius: 6px;
-            font-size: 0.7rem;
-            font-weight: 600;
-        }
-
-        .cf-month .month-label { display: block; margin-bottom: 2px; }
-        .cf-month .month-val { display: block; font-size: 0.65rem; font-weight: 400; }
-        .cf-month.deficit { background: rgba(225,112,85,0.2); color: var(--red); }
-        .cf-month.surplus { background: rgba(0,184,148,0.2); color: var(--green); }
-
-        @media (max-width: 768px) {
-            .cashflow-phases { grid-template-columns: 1fr; }
-            .cf-month-grid { grid-template-columns: repeat(4, 1fr); }
-            .cf-month .month-val { font-size: 0.58rem; }
-            .cf-annual-card .cf-big { font-size: 1.5rem; }
-            .cf-annual-card .cf-sub { font-size: 0.75rem; }
-        }
-
-        /* Debt Payoff */
-        .debt-item {
-            display: grid;
-            grid-template-columns: 1.5fr 1fr 1fr 0.7fr 0.7fr 1fr auto;
-            gap: 0.5rem;
-            align-items: center;
-            margin-bottom: 0.5rem;
-        }
-
-        .debt-item input, .debt-item select { min-width: 0; }
-
-        .debt-strategy {
-            background: var(--surface2);
-            border-radius: 10px;
-            padding: 1.2rem;
-            margin-bottom: 0.75rem;
-        }
-
-        .debt-strategy .ds-title {
-            font-size: 0.85rem;
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-        }
-
-        .debt-strategy .ds-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 0.3rem 0;
-            font-size: 0.85rem;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .debt-strategy .ds-row:last-child { border-bottom: none; }
-        .debt-strategy .ds-label { color: var(--text-dim); }
-        .debt-strategy .ds-value { font-weight: 600; }
-
-        .debt-order-list {
-            margin-top: 0.5rem;
-        }
-
-        .debt-order-item {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.35rem 0;
-            font-size: 0.82rem;
-        }
-
-        .debt-order-num {
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.7rem;
-            font-weight: 700;
-            background: var(--accent);
-            color: white;
-            flex-shrink: 0;
-        }
-
-        @media (max-width: 768px) {
-            .debt-item {
-                grid-template-columns: 1fr 1fr;
-                gap: 0.35rem;
-            }
-            .debt-item button.btn-remove {
-                grid-column: 2;
-                justify-self: end;
-            }
-            .debt-strategy { padding: 0.85rem; }
-            .debt-strategy .ds-row { font-size: 0.8rem; flex-wrap: wrap; }
-        }
-/* ============================================================
-   FEATURE: Light Theme
-   ============================================================ */
-body.light {
-    --bg: #f0f2f5;
-    --surface: #ffffff;
-    --surface2: #f5f6f8;
-    --border: #d1d5db;
-    --text: #1f2937;
-    --text-dim: #6b7280;
-    --accent: #6c5ce7;
-    --accent-light: #5b4cdb;
-    --green: #059669;
-    --red: #dc2626;
-    --orange: #d97706;
-    --blue: #2563eb;
-}
-
-body.light header {
-    background: linear-gradient(135deg, #6c5ce7, #4834d4);
-}
-
-body.light input,
-body.light select {
-    background: var(--surface2);
-    border-color: var(--border);
-    color: var(--text);
-}
-
-body.light input:focus,
-body.light select:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15);
-}
-
-body.light .card {
-    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-}
-
-body.light .paycheck-card {
-    background: linear-gradient(135deg, #ede9fe, #ddd6fe);
-    color: #1f2937;
-}
-
-body.light .paycheck-card .paycheck-amount {
-    color: #1f2937;
-}
-
-body.light .paycheck-card .paycheck-sub {
-    color: #4b5563;
-}
-
-body.light .btn-add {
-    border-color: var(--border);
-    color: var(--text-dim);
-}
-
-body.light .btn-add:hover {
-    background: var(--surface2);
-}
-
-body.light .limits-toggle {
-    background: var(--surface2);
-    color: var(--text);
-    border-color: var(--border);
-}
-
-body.light .breakdown-bar-bg {
-    background: var(--surface2);
-}
-
-body.light .debt-strategy {
-    background: var(--surface2);
-}
-
-/* ============================================================
-   FEATURE: Print Styles
-   ============================================================ */
-@media print {
-    body {
-        --bg: #ffffff !important;
-        --surface: #ffffff !important;
-        --surface2: #f9fafb !important;
-        --border: #d1d5db !important;
-        --text: #111827 !important;
-        --text-dim: #4b5563 !important;
-        background: #ffffff !important;
-        color: #111827 !important;
-        font-size: 11pt;
-    }
-
-    header {
-        background: #4834d4 !important;
-        padding: 1rem !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-
-    #helpBtn,
-    .toolbar,
-    .preset-panel,
-    .btn-add,
-    .btn-remove,
-    .limits-toggle,
-    .limits-content,
-    #whatIfModal,
-    #excelUpload,
-    button,
-    .no-print {
-        display: none !important;
-    }
-
-    .card {
-        break-inside: avoid;
-        page-break-inside: avoid;
-        border: 1px solid #d1d5db !important;
-        box-shadow: none !important;
-        margin-bottom: 0.5rem;
-    }
-
-    .container {
-        max-width: 100%;
-        padding: 0.5rem;
-    }
-
-    .grid-2 {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .paycheck-card {
-        background: #f3f0ff !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-
-    .breakdown-bar,
-    .bar-taxes,
-    .bar-deductions,
-    .bar-savings,
-    .bar-spending,
-    .bar-bills,
-    .bar-remaining {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
-}
-
-/* ============================================================
-   FEATURE: Toolbar Styles
-   ============================================================ */
-.toolbar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    position: absolute;
-    top: 1.5rem;
-    right: 1.5rem;
-}
-
-.toolbar-btn {
-    background: rgba(255,255,255,0.2);
-    border: 1px solid rgba(255,255,255,0.4);
-    color: white;
-    padding: 0.5rem 0.75rem;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    font-weight: 600;
-    transition: background 0.2s, transform 0.1s;
-    white-space: nowrap;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.toolbar-btn:hover {
-    background: rgba(255,255,255,0.35);
-    transform: translateY(-1px);
-}
-
-.toolbar-btn:active {
-    transform: translateY(0);
-}
-
-/* ============================================================
-   FEATURE: Theme Toggle Button (animated sun/moon)
-   ============================================================ */
-.theme-toggle {
-    position: relative;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: rgba(255,255,255,0.2);
-    border: 1px solid rgba(255,255,255,0.4);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.1rem;
-    padding: 0;
-    transition: background 0.2s, transform 0.3s;
-    overflow: hidden;
-}
-
-.theme-toggle:hover {
-    background: rgba(255,255,255,0.35);
-    transform: scale(1.1);
-}
-
-.theme-toggle .theme-icon {
-    transition: transform 0.4s ease, opacity 0.3s ease;
-    display: inline-block;
-}
-
-body.light .theme-toggle .theme-icon {
-    transform: rotate(360deg);
-}
-
-/* ============================================================
-   FEATURE: Input Validation Styles
-   ============================================================ */
-.input-error {
-    border-color: var(--red) !important;
-    box-shadow: 0 0 0 3px rgba(225, 112, 85, 0.2) !important;
-    animation: shake 0.3s ease-in-out;
-}
-
-@keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-4px); }
-    75% { transform: translateX(4px); }
-}
-
-.error-tooltip {
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--red);
-    color: #ffffff;
-    font-size: 0.72rem;
-    font-weight: 500;
-    padding: 0.35rem 0.65rem;
-    border-radius: 6px;
-    white-space: nowrap;
-    z-index: 100;
-    pointer-events: none;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-    animation: tooltipFadeIn 0.2s ease-out;
-}
-
-.error-tooltip::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-top-color: var(--red);
-}
-
-@keyframes tooltipFadeIn {
-    from { opacity: 0; transform: translateX(-50%) translateY(4px); }
-    to { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-
-.form-group {
-    position: relative;
-}
-
-/* ============================================================
-   FEATURE: Preset Panel Styles
-   ============================================================ */
-.preset-panel {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 900;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-    padding: 1.5rem;
-    animation: slideDown 0.25s ease-out;
-}
-
-.preset-panel.open {
-    display: block;
-}
-
-@keyframes slideDown {
-    from { transform: translateY(-100%); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-}
-
-.preset-panel-inner {
-    max-width: 600px;
-    margin: 0 auto;
-}
-
-.preset-panel h3 {
-    font-size: 1rem;
-    margin-bottom: 1rem;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.preset-panel .preset-close {
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    font-size: 1.3rem;
-    cursor: pointer;
-    padding: 0.25rem;
-    line-height: 1;
-}
-
-.preset-panel .preset-close:hover {
-    color: var(--text);
-}
-
-.preset-save-row {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-}
-
-.preset-save-row input {
-    flex: 1;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.6rem 0.75rem;
-    color: var(--text);
-    font-size: 0.9rem;
-}
-
-.preset-save-row button {
-    background: var(--accent);
-    color: white;
-    border: none;
-    border-radius: 8px;
-    padding: 0.6rem 1.2rem;
-    cursor: pointer;
-    font-size: 0.85rem;
-    font-weight: 600;
-    white-space: nowrap;
-    transition: opacity 0.2s;
-}
-
-.preset-save-row button:hover {
-    opacity: 0.85;
-}
-
-.preset-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    max-height: 250px;
-    overflow-y: auto;
-}
-
-.preset-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.65rem 0.85rem;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background 0.15s;
-}
-
-.preset-item:hover {
-    background: var(--border);
-}
-
-.preset-item-name {
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--text);
-}
-
-.preset-item-date {
-    font-size: 0.75rem;
-    color: var(--text-dim);
-    margin-left: 0.5rem;
-}
-
-.preset-item-actions {
-    display: flex;
-    gap: 0.4rem;
-    align-items: center;
-}
-
-.preset-item-actions button {
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.75rem;
-    cursor: pointer;
-    color: var(--text-dim);
-    transition: all 0.15s;
-}
-
-.preset-item-actions button:hover {
-    background: var(--surface);
-    color: var(--text);
-}
-
-.preset-item-actions .preset-delete:hover {
-    color: var(--red);
-    border-color: var(--red);
-}
-
-.preset-empty {
-    text-align: center;
-    color: var(--text-dim);
-    font-size: 0.85rem;
-    padding: 1.5rem;
-}
-
-/* ============================================================
-   FEATURE: What-If Scenario Panel
-   ============================================================ */
-#whatIfModal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.6);
-    z-index: 1000;
-    overflow-y: auto;
-    animation: fadeIn 0.2s ease-out;
-}
-
-#whatIfModal.open {
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 2rem 1rem;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-.whatif-container {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    max-width: 900px;
-    width: 100%;
-    padding: 2rem;
-    position: relative;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-    animation: modalSlideUp 0.3s ease-out;
-}
-
-@keyframes modalSlideUp {
-    from { transform: translateY(20px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-}
-
-.whatif-container h2 {
-    font-size: 1.2rem;
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.whatif-close {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    font-size: 1.5rem;
-    cursor: pointer;
-    padding: 0.25rem;
-    line-height: 1;
-}
-
-.whatif-close:hover {
-    color: var(--text);
-}
-
-.whatif-grid {
-    display: grid;
-    grid-template-columns: 1fr 60px 1fr;
-    gap: 1rem;
-}
-
-.whatif-column {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.25rem;
-}
-
-.whatif-column h3 {
-    font-size: 0.95rem;
-    margin-bottom: 1rem;
-    color: var(--accent-light);
-    text-align: center;
-}
-
-.whatif-column.scenario-b h3 {
-    color: var(--green);
-}
-
-.whatif-field {
-    margin-bottom: 0.75rem;
-}
-
-.whatif-field label {
-    font-size: 0.75rem;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    display: block;
-    margin-bottom: 0.25rem;
-}
-
-.whatif-field input,
-.whatif-field select {
-    width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 0.5rem 0.65rem;
-    color: var(--text);
-    font-size: 0.88rem;
-}
-
-.whatif-diff-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    font-size: 0.75rem;
-    color: var(--text-dim);
-    padding-top: 2.5rem;
-}
-
-.whatif-diff-col .diff-arrow {
-    font-size: 1.5rem;
-    color: var(--accent);
-}
-
-.whatif-results {
-    margin-top: 1.5rem;
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 0.75rem;
-}
-
-.whatif-result-card {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 1rem;
-    text-align: center;
-}
-
-.whatif-result-card .wr-label {
-    font-size: 0.72rem;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 0.35rem;
-}
-
-.whatif-result-card .wr-value {
-    font-size: 1.05rem;
-    font-weight: 700;
-}
-
-.whatif-result-card .wr-diff {
-    font-size: 0.78rem;
-    margin-top: 0.25rem;
-    font-weight: 600;
-}
-
-.whatif-result-card .wr-diff.positive { color: var(--green); }
-.whatif-result-card .wr-diff.negative { color: var(--red); }
-
-.whatif-compare-btn {
-    display: block;
-    width: 100%;
-    margin-top: 1.5rem;
-    background: var(--accent);
-    color: white;
-    border: none;
-    border-radius: 10px;
-    padding: 0.75rem;
-    font-size: 0.95rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.2s;
-}
-
-.whatif-compare-btn:hover {
-    opacity: 0.85;
-}
-
-
-/* ============================================================
-   FEATURE: Tax Refund Estimator
-   ============================================================ */
-.refund-estimator {
-    display: grid;
-    gap: 1rem;
-}
-
-.refund-summary {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.75rem;
-}
-
-.refund-stat {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 1rem;
-    text-align: center;
-}
-
-.refund-stat .rs-label {
-    font-size: 0.72rem;
-    color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 0.3rem;
-}
-
-.refund-stat .rs-value {
-    font-size: 1.2rem;
-    font-weight: 700;
-}
-
-.refund-stat .rs-sub {
-    font-size: 0.75rem;
-    color: var(--text-dim);
-    margin-top: 0.2rem;
-}
-
-.refund-result {
-    padding: 1.25rem;
-    border-radius: 12px;
-    text-align: center;
-}
-
-.refund-result.refund {
-    background: rgba(0, 184, 148, 0.1);
-    border: 1px solid rgba(0, 184, 148, 0.3);
-}
-
-.refund-result.owed {
-    background: rgba(225, 112, 85, 0.1);
-    border: 1px solid rgba(225, 112, 85, 0.3);
-}
-
-.refund-result.balanced {
-    background: rgba(108, 92, 231, 0.1);
-    border: 1px solid rgba(108, 92, 231, 0.3);
-}
-
-.refund-result .rr-label {
-    font-size: 0.82rem;
-    color: var(--text-dim);
-    margin-bottom: 0.35rem;
-}
-
-.refund-result .rr-amount {
-    font-size: 1.8rem;
-    font-weight: 800;
-}
-
-.refund-result.refund .rr-amount { color: var(--green); }
-.refund-result.owed .rr-amount { color: var(--red); }
-.refund-result.balanced .rr-amount { color: var(--accent-light); }
-
-.refund-result .rr-context {
-    font-size: 0.82rem;
-    color: var(--text-dim);
-    margin-top: 0.5rem;
-    line-height: 1.5;
-}
-
-.refund-breakdown {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 1rem;
-}
-
-.refund-breakdown h4 {
-    font-size: 0.85rem;
-    color: var(--text-dim);
-    margin-bottom: 0.75rem;
-}
-
-.refund-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.4rem 0;
-    font-size: 0.85rem;
-    border-bottom: 1px solid var(--border);
-}
-
-.refund-row:last-child {
-    border-bottom: none;
-}
-
-.refund-row .rr-key {
-    color: var(--text-dim);
-}
-
-.refund-row .rr-val {
-    font-weight: 600;
-    color: var(--text);
-}
-
-.refund-w4-tip {
-    background: rgba(108, 92, 231, 0.1);
-    border: 1px solid rgba(108, 92, 231, 0.25);
-    border-radius: 10px;
-    padding: 1rem;
-    font-size: 0.82rem;
-    color: var(--text-dim);
-    line-height: 1.6;
-}
-
-.refund-w4-tip strong {
-    color: var(--text);
-}
-
-@media (max-width: 768px) {
-    .refund-summary {
-        grid-template-columns: 1fr;
-    }
-    .whatif-grid {
-        grid-template-columns: 1fr;
-    }
-    .whatif-diff-col {
-        flex-direction: row;
-        padding-top: 0;
-    }
-    .whatif-results {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* ============================================================
-   FEATURE: Toast Notification
-   ============================================================ */
-.toast {
-    position: fixed;
-    bottom: 2rem;
-    left: 50%;
-    transform: translateX(-50%) translateY(20px);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 0.75rem 1.5rem;
-    border-radius: 10px;
-    font-size: 0.88rem;
-    font-weight: 500;
-    z-index: 2000;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-    opacity: 0;
-    transition: opacity 0.3s, transform 0.3s;
-    pointer-events: none;
-}
-
-.toast.show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-}
-
-/* ============================================================
-   Tax-data overhaul: banner, limits panel, notes, schedule
-   ============================================================ */
-.data-banner {
-    background: rgba(253, 203, 110, 0.12);
-    border: 1px solid var(--orange);
-    border-radius: var(--radius);
-    padding: 0.75rem 1rem;
-    font-size: 0.85rem;
-    line-height: 1.6;
-}
-.data-banner code { font-size: 0.8rem; }
-/* Let grid columns shrink below their inputs' intrinsic width (prevents horizontal scroll) */
-.grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.form-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-input, select { min-width: 0; }
-@media (max-width: 768px) {
-    .grid-2, .form-row { grid-template-columns: minmax(0, 1fr); }
-}
-.limits-content.open { max-height: 1200px; }
-.adv-content.open { max-height: 2000px; }
-.section-toggle { font-size: 0.95rem; padding: 0.75rem 1rem; }
-.toggle-summary { color: var(--text-dim); font-weight: 400; font-size: 0.8rem; margin-left: 0.5rem; }
-.form-subhead {
-    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent-light);
-    font-weight: 600; margin: 0.75rem 0 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border);
-}
-.field-hint { font-size: 0.72rem; color: var(--text-dim); line-height: 1.4; }
-.checkbox-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 0.5rem; }
-label.check {
-    display: inline-flex; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0;
-    font-size: 0.82rem; color: var(--text); cursor: pointer;
-}
-label.check input { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); }
-.limits-grid { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; }
-.est-badge {
-    display: inline-block; font-size: 0.65rem; font-weight: 600; padding: 0 0.35rem; border-radius: 4px;
-    background: rgba(253, 203, 110, 0.2); color: var(--orange); vertical-align: middle;
-}
-.limits-sources { margin-top: 0.5rem; font-size: 0.75rem; }
-.limits-sources summary { cursor: pointer; color: var(--accent-light); }
-.limits-sources ul { margin: 0.4rem 0 0 1.1rem; line-height: 1.5; }
-.plan-notes { list-style: none; margin-top: 1rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.plan-notes li { font-size: 0.82rem; padding: 0.5rem 0.75rem; border-radius: 8px; line-height: 1.5; }
-.plan-notes .note-warn { background: rgba(225, 112, 85, 0.12); color: var(--text); border-left: 3px solid var(--red); }
-.plan-notes .note-info { background: var(--surface2); color: var(--text-dim); border-left: 3px solid var(--blue); }
-#scheduleContent summary { cursor: pointer; color: var(--accent-light); font-size: 0.9rem; margin-bottom: 0.75rem; }
-.schedule-wrap { overflow-x: auto; }
-.schedule-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
-.schedule-table th, .schedule-table td { padding: 0.35rem 0.5rem; text-align: right; border-bottom: 1px solid var(--border); }
-.schedule-table th:nth-child(-n+2), .schedule-table td:nth-child(-n+2) { text-align: left; }
-.schedule-table thead th { color: var(--text-dim); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
-.schedule-table .th-cell { color: var(--green); font-weight: 600; }
-.schedule-table .supp-row td { background: rgba(253, 203, 110, 0.08); }
-.schedule-table tfoot td { font-weight: 700; border-top: 2px solid var(--border); }
-@media print {
-    .data-banner { border-color: #d97706 !important; }
-    .adv-content, .limits-content { max-height: none !important; }
-}
-
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Budget Builder — paycheck, taxes & budget planner</title>
+<meta name="description" content="Plan your paycheck, 401(k), HSA, taxes and monthly budget with up-to-date IRS limits. Runs entirely in your browser.">
+<meta name="theme-color" content="#4a3cd6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>
+    // Apply the saved theme before first paint to avoid a flash
+    (function () {
+        var mode = localStorage.getItem('bb-theme') || 'system';
+        var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+</script>
+<link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
-<header>
-    <h1>💰 Budget Builder</h1>
-    <p>Paycheck planner with tax estimation, 401(k) front-loading & debt payoff</p>
-    <div class="toolbar">
-        <button class="theme-toggle" onclick="toggleTheme();" title="Toggle dark/light theme">
-            <span class="theme-icon" id="themeIcon">🌙</span>
-        </button>
-        <button class="toolbar-btn" onclick="togglePresetPanel();" title="Save/Load presets">💾 Presets</button>
-        <button class="toolbar-btn" onclick="copyShareLink();" title="Share via URL">🔗 Share</button>
-        <button class="toolbar-btn" onclick="openWhatIf();" title="What-if scenarios">🔀 What-If</button>
-        <button class="toolbar-btn" onclick="printBudget();" title="Print budget">🖨️ Print</button>
-        <button id="helpBtn" class="toolbar-btn" onclick="toggleGuide();">❓ How to Use</button>
-    </div>
-</header>
-<div class="preset-panel" id="presetPanel">
-    <div class="preset-panel-inner">
-        <h3>
-            <span>💾 Budget Presets</span>
-            <button class="preset-close" onclick="togglePresetPanel();" title="Close">✕</button>
-        </h3>
-        <div class="preset-save-row">
-            <input type="text" id="presetNameInput" placeholder="Enter a name for this preset..." />
-            <button onclick="savePresetFromUI();">Save Current</button>
-        </div>
-        <div class="preset-list" id="presetList">
-            <div class="preset-empty">No saved presets yet. Save your current budget above.</div>
-        </div>
-    </div>
-</div>
+<!-- Icon set -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+    <symbol id="i-income" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v.01M18 14.5v.01"/></symbol>
+    <symbol id="i-benefits" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-taxes" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-budget" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9V3z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5z"/></symbol>
+    <symbol id="i-cashflow" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="i-debt" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M7 4v12M7 16l-3-3M7 16l3-3M17 20V8M17 8l-3 3M17 8l3 3"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19L12 3.5z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5L12 12l2.5-2.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13"/><path d="M12 8c-1.5-3-5-3-5-1s3 1 5 1zM12 8c1.5-3 5-3 5-1s-3 1-5 1z"/></symbol>
+    <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 7v5l3 3"/></symbol>
+</svg>
 
-<!-- Help Guide Overlay -->
-<div id="guideOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:1000; overflow-y:auto;" onclick="if(event.target===this)toggleGuide();">
-    <div class="guide-panel" style="max-width:700px; margin:2rem auto; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:2rem; position:relative; max-height:90vh; overflow-y:auto;">
-        <button onclick="toggleGuide();" style="position:absolute; top:1rem; right:1rem; background:none; border:none; color:var(--text-dim); font-size:1.5rem; cursor:pointer;">✕</button>
-        <h2 style="font-size:1.4rem; margin-bottom:1.5rem;">📖 How to Use Budget Builder</h2>
-
-        <div style="font-size:0.9rem; line-height:1.8; color:var(--text);">
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 1: Enter Your Income</h3>
-            <p>Enter your <strong>annual salary</strong>, select your <strong>filing status</strong>, <strong>state</strong>, and <strong>pay frequency</strong> (weekly, biweekly, semi-monthly, or monthly). Paychecks are placed on real dates for the year, so months with a third biweekly paycheck show up correctly.</p>
-            <p>Add a <strong>cash bonus</strong> and <strong>RSU vests</strong> if you have them. They're withheld at the flat 22% supplemental rate, and RSUs are treated as shares (not spendable cash) unless you tick "I sell RSUs at vest". If your paycheck withholds extra federal tax, enter it in <strong>W-4 Extra Withholding</strong>.</p>
-
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 2: Pick the Tax Year</h3>
-            <p>Open <strong>⚙️ Tax Year & IRS Limits</strong> to choose the year. Brackets, standard deduction, 401(k)/HSA/FSA limits, the Social Security wage base and credits are built in for 2024–2027, with sources and the date they were checked. If a year isn't published yet, a banner says which figures are estimates.</p>
-
-            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 3: Pre-Tax Deductions</h3>
-            <p>These reduce your taxable income:</p>
-            <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>401(k) Employee %</strong> — pre-tax or Roth. Contributions stop at the IRS limit, and catch-ups are added automatically once you enter your age (50+, or the higher 60–63 limit).</li>
-                <li><strong>Employer Match %</strong> — percentage of <em>your</em> contribution the employer matches (e.g. 50% means they add $0.50 per $1 you contribute)</li>
-                <li><strong>HSA</strong> — self-only or family coverage; your per-paycheck amount stops automatically so you plus your employer stay within the limit</li>
-                <li><strong>Health FSA / Dependent Care FSA</strong>, <strong>AD&D</strong> and other pre-tax items</li>
-            </ul>
-
-            <h3 style="color:var(--orange); margin:1rem 0 0.5rem;">Step 4: Post-Tax Deductions</h3>
-            <p>These come out of your paycheck but do NOT reduce taxes:</p>
-            <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>After-Tax 401(k) %</strong> — mega backdoor Roth contributions (you'll get a warning if they crowd out your match)</li>
-                <li><strong>ESPP %</strong> — capped by the $25,000 purchase limit at your plan's discount</li>
-                <li><strong>Legal Plan / LTD Offset</strong> — per paycheck amounts</li>
-            </ul>
-
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 5: Household, Credits & Itemized Deductions</h3>
-            <p>Optional. Add your age, children and other dependents (child tax credit), a local income tax rate, and itemized deductions (mortgage interest, charitable gifts, property tax). State income tax is counted toward the SALT cap automatically, and the tool uses whichever is larger: standard or itemized.</p>
-
-            <h3 style="color:var(--red); margin:1rem 0 0.5rem;">Step 6: Review Tax Breakdown</h3>
-            <p>See federal withholding, Social Security, Medicare, state income tax (2026 brackets for every state) and state programs like WA Cares, WA Paid Leave and CA SDI. Withholding is calculated per paycheck the way payroll does it, so it changes when your 401(k) maxes out or you pass the Social Security wage base.</p>
-
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 7: 401(k) Front-Load Tracker</h3>
-            <p>If you contribute to a 401(k), the tracker shows:</p>
-            <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li>Separate progress bars for employee, catch-up, employer match, and after-tax</li>
-                <li>Combined 415(c) stacked bar for the selected year</li>
-                <li>Exact paycheck # and date when each limit is hit</li>
-                <li>Side-by-side take-home comparison: during front-loading vs after max-out</li>
-            </ul>
-
-            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 8: Add Bills, Spending & Savings</h3>
-            <p>Add your <strong>monthly</strong> expenses. Click <strong>+ Add</strong> to add rows, <strong>×</strong> to remove. These are used by the cash flow analysis.</p>
-
-            <h3 style="color:var(--blue); margin:1rem 0 0.5rem;">Step 9: Cash Flow & Paycheck Schedule</h3>
-            <p>Because paychecks change during the year, this section shows:</p>
-            <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>Annual cash take-home</strong> — every paycheck plus cash bonus</li>
-                <li><strong>Monthly budget allowance</strong> — annual ÷ 12, the safe amount to spend per month</li>
-                <li><strong>Savings buffer needed</strong> — cash reserve for the lean months</li>
-                <li><strong>12-month grid</strong> and a full <strong>paycheck-by-paycheck table</strong></li>
-            </ul>
-
-            <h3 style="color:var(--red); margin:1rem 0 0.5rem;">Step 10: Debt Payoff Planner</h3>
-            <p>Add debts with name, type, balance, APR, minimum payment, and optional <strong>target payoff date</strong>. The tool:</p>
-            <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li>Calculates the <strong>required monthly payment</strong> to hit your target date</li>
-                <li>Checks if it's <strong>feasible</strong> within your surplus</li>
-                <li>Compares <strong>Avalanche</strong> (highest interest first) vs <strong>Snowball</strong> (smallest balance first) strategies</li>
-            </ul>
-
-            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 11: Export to Excel</h3>
-            <p>Click <strong>Export Budget to Excel</strong> to download a styled spreadsheet plus a sheet with every paycheck. You can upload an existing <code>.xlsx</code> file to append new sheets — great for tracking budgets month over month.</p>
-
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">🧰 Toolbar Features</h3>
-            <p>The header toolbar provides quick access to power features:</p>
-            <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>🌙 Theme Toggle</strong> — switch between dark and light modes (saved automatically)</li>
-                <li><strong>💾 Presets</strong> — save your entire budget as a named preset, load or delete saved presets</li>
-                <li><strong>🔗 Share</strong> — encodes your budget into a URL you can copy and share with anyone</li>
-                <li><strong>🔀 What-If</strong> — compare your current budget against a hypothetical scenario side-by-side</li>
-                <li><strong>🖨️ Print</strong> — print a clean, paper-friendly version of your budget</li>
-            </ul>
-
-            <h3 style="color:var(--orange); margin:1rem 0 0.5rem;">🧾 Tax Refund Estimator</h3>
-            <p>Scroll down to see the <strong>Tax Refund Estimator</strong>. It compares what's actually withheld from each paycheck (plus bonus/RSU withholding) with what you'll owe on your return, and lists what's driving the difference — for example RSUs withheld at 22% when you're in a higher bracket, or the extra Medicare tax.</p>
-
-            <div style="margin-top:1.5rem; padding:1rem; background:var(--surface2); border-radius:10px; font-size:0.85rem; color:var(--text-dim);">
-                💡 <strong>Tip:</strong> All calculations update instantly as you type. Start with your salary and work your way down — the tool builds on each section.
+<div class="app">
+    <!-- ===================== Sidebar ===================== -->
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 19v-6M10 19V9M15 19v-4M20 19V5"/></svg></div>
+            <div>
+                <div class="brand-name">Budget Builder</div>
+                <div class="brand-sub">Paycheck & budget planner</div>
             </div>
         </div>
-    </div>
-</div>
-
-<div class="container">
-
-    <div id="dataBanner" class="data-banner" style="display:none;"></div>
-
-    <!-- Row 1: Income & Tax Setup -->
-    <div class="grid-2">
-        <div class="card">
-            <h2><span class="icon icon-income">💵</span> Income</h2>
-            <div class="form-row">
-                <div class="form-group full">
-                    <label>Annual Salary</label>
-                    <input type="text" id="annualSalary" placeholder="e.g. 85,000" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Filing Status</label>
-                    <select id="filingStatus" onchange="calculate();">
-                        <option value="single">Single</option>
-                        <option value="married_jointly">Married Filing Jointly</option>
-                        <option value="married_separately">Married Filing Separately</option>
-                        <option value="head_of_household">Head of Household</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>State</label>
-                    <select id="state" onchange="calculate();"></select>
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Pay Frequency</label>
-                    <select id="payFrequency" onchange="calculate();">
-                        <option value="52">Weekly (52 paychecks)</option>
-                        <option value="26">Biweekly (26 paychecks)</option>
-                        <option value="24" selected>Semi-monthly (24 paychecks)</option>
-                        <option value="12">Monthly (12 paychecks)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label style="font-size:0.75rem;">W-4 Extra Withholding (per paycheck)</label>
-                    <input type="text" id="w4Extra" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-            <div class="form-subhead">Bonus & Stock (optional)</div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Annual Cash Bonus</label>
-                    <input type="text" id="bonusAnnual" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-                <div class="form-group">
-                    <label>Bonus Paid In</label>
-                    <select id="bonusMonth" onchange="calculate();">
-                        <option value="1">January</option><option value="2">February</option><option value="3">March</option>
-                        <option value="4">April</option><option value="5">May</option><option value="6">June</option>
-                        <option value="7">July</option><option value="8">August</option><option value="9" selected>September</option>
-                        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
-                    </select>
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>RSUs Vesting This Year (value)</label>
-                    <input type="text" id="rsuAnnual" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-                <div class="form-group">
-                    <label>RSU Vest Schedule</label>
-                    <select id="rsuSchedule" onchange="calculate();">
-                        <option value="quarterly-feb" selected>Quarterly (Feb, May, Aug, Nov)</option>
-                        <option value="quarterly-mar">Quarterly (Mar, Jun, Sep, Dec)</option>
-                        <option value="quarterly-jan">Quarterly (Jan, Apr, Jul, Oct)</option>
-                        <option value="monthly">Monthly</option>
-                        <option value="semiannual">Twice a year (Mar, Sep)</option>
-                        <option value="annual">Once a year (Mar)</option>
-                    </select>
-                </div>
-            </div>
-            <div class="checkbox-row">
-                <label class="check"><input type="checkbox" id="bonus401k" checked onchange="calculate();"> 401(k) % also applies to bonus</label>
-                <label class="check"><input type="checkbox" id="rsuAsCash" onchange="calculate();"> I sell RSUs at vest (count as cash)</label>
-            </div>
-            <div class="field-hint">Bonuses and RSUs are withheld at a flat 22% federal rate (37% over $1M) — the refund estimator shows if that's enough.</div>
-            <button class="limits-toggle" onclick="toggleLimits();" style="margin-top: 0.75rem;">
-                <span>⚙️ Tax Year & IRS Limits</span>
-                <span id="limitsArrow">▸</span>
-            </button>
-            <div class="limits-content" id="limitsContent">
-                <div style="padding-top: 0.75rem;">
-                    <div class="form-group" style="margin-bottom: 0.5rem;">
-                        <label>Tax Year</label>
-                        <select id="taxYear" onchange="onYearChange();" style="width: 100%;"></select>
-                    </div>
-                    <div id="limitsDisplay" style="font-size: 0.82rem; color: var(--text-dim); line-height: 1.8;"></div>
-                </div>
-            </div>
+        <nav class="nav" id="nav">
+            <button class="nav-item" data-view="overview"><svg class="icon"><use href="#i-overview"/></svg><span>Overview</span></button>
+            <div class="nav-label">Plan</div>
+            <button class="nav-item" data-view="income"><svg class="icon"><use href="#i-income"/></svg><span>Income</span></button>
+            <button class="nav-item" data-view="benefits"><svg class="icon"><use href="#i-benefits"/></svg><span>Benefits</span></button>
+            <button class="nav-item" data-view="budget"><svg class="icon"><use href="#i-budget"/></svg><span>Budget</span></button>
+            <button class="nav-item" data-view="debt"><svg class="icon"><use href="#i-debt"/></svg><span>Debt</span></button>
+            <div class="nav-label">Results</div>
+            <button class="nav-item" data-view="taxes"><svg class="icon"><use href="#i-taxes"/></svg><span>Taxes</span><span class="nav-badge hidden" id="taxBadge"></span></button>
+            <button class="nav-item" data-view="cashflow"><svg class="icon"><use href="#i-cashflow"/></svg><span>Cash flow</span></button>
+            <div class="nav-label">More</div>
+            <button class="nav-item" data-view="settings"><svg class="icon"><use href="#i-settings"/></svg><span>Settings</span></button>
+        </nav>
+        <div class="sidebar-foot">
+            <button class="data-chip" id="dataChip" data-view="settings" title="Where the tax numbers come from"><span class="dot"></span><span id="dataChipText">Tax data</span></button>
         </div>
+    </aside>
 
-        <div class="card">
-            <h2><span class="icon icon-deductions">🏦</span> Payroll Deductions <span class="section-total-inline" id="deductionsTotal"></span></h2>
-
-            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--green); font-weight: 600; margin-bottom: 0.5rem;">⬇ Pre-Tax (reduces taxable income)</div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>401(k) Employee %</label>
-                    <input type="number" id="contrib401k" placeholder="6" min="0" max="100" step="0.5" oninput="calculate();">
-                    <div class="field-hint" id="catchUpHint"></div>
-                </div>
-                <div class="form-group">
-                    <label>401(k) Type</label>
-                    <select id="deferralType" onchange="calculate();">
-                        <option value="pretax" selected>Pre-tax (traditional)</option>
-                        <option value="roth">Roth (taxed now)</option>
-                    </select>
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Employer Match (% of your contribution)</label>
-                    <input type="number" id="employerMatch" placeholder="e.g. 50" min="0" max="200" step="1" value="50" oninput="calculate();">
-                </div>
-                <div class="form-group">
-                    <label>HSA Coverage</label>
-                    <select id="hsaCoverage" onchange="calculate();">
-                        <option value="self" selected>Self-only</option>
-                        <option value="family">Family</option>
-                    </select>
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>HSA — Your Contribution (per paycheck)</label>
-                    <input type="text" id="hsaPerPaycheck" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-                <div class="form-group">
-                    <label>HSA — Employer Contribution (annual)</label>
-                    <input type="text" id="hsaEmployer" placeholder="e.g. 500" value="500" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Health FSA (per paycheck)</label>
-                    <input type="text" id="healthFsa" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-                <div class="form-group">
-                    <label>Dependent Care FSA (annual)</label>
-                    <input type="text" id="dcfsa" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>AD&D Insurance (per paycheck)</label>
-                    <input type="text" id="addInsurance" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-                <div class="form-group">
-                    <label>Other Pre-Tax (per paycheck)</label>
-                    <input type="text" id="otherPreTax" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-
-            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--orange); font-weight: 600; margin: 0.75rem 0 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border);">⬇ Post-Tax (does NOT reduce taxable income)</div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>After-Tax 401(k) %</label>
-                    <input type="number" id="afterTax401k" placeholder="0" min="0" max="100" step="0.5" oninput="calculate();">
-                </div>
-                <div class="form-group">
-                    <label>ESPP % <span id="esppAmount" style="color: var(--text-dim);"></span></label>
-                    <input type="number" id="espp" placeholder="0" min="0" max="15" step="0.5" oninput="calculate();">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>ESPP Discount %</label>
-                    <input type="number" id="esppDiscount" placeholder="10" min="0" max="15" step="1" value="10" oninput="calculate();">
-                </div>
-                <div class="form-group">
-                    <label>Legal Plan (per paycheck)</label>
-                    <input type="text" id="legalPlan" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>LTD Offset (per paycheck)</label>
-                    <input type="text" id="ltdOffset" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Row 1.5: Household, credits & itemized deductions -->
-    <div class="card">
-        <button class="limits-toggle section-toggle" onclick="toggleHousehold();">
-            <span>🧾 Household, Credits & Itemized Deductions <span id="householdSummary" class="toggle-summary"></span></span>
-            <span id="householdArrow">▸</span>
-        </button>
-        <div class="limits-content adv-content" id="householdContent">
-            <div class="grid-2" style="padding-top: 1rem;">
+    <!-- ===================== Main ===================== -->
+    <main class="main">
+        <header class="topbar">
+            <div class="topbar-row">
                 <div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Your Age (end of year)</label>
-                            <input type="number" id="age" placeholder="e.g. 35" min="14" max="110" step="1" oninput="calculate();">
+                    <div class="page-title" id="pageTitle">Overview</div>
+                    <div class="page-sub" id="pageSub"></div>
+                </div>
+                <div class="topbar-actions">
+                    <select id="taxYear" class="year-select" onchange="onYearChange();" title="Tax year" aria-label="Tax year"></select>
+                    <button class="btn ghost" onclick="openWhatIf();" title="Compare a what-if scenario"><svg class="icon"><use href="#i-compare"/></svg><span class="label">What-if</span></button>
+                    <button class="btn ghost" onclick="copyShareLink();" title="Copy a link to this plan"><svg class="icon"><use href="#i-share"/></svg><span class="label">Share</span></button>
+                    <button class="btn ghost icon-only" onclick="cycleTheme();" id="themeBtn" title="Switch light/dark"><svg class="icon"><use href="#i-moon"/></svg></button>
+                </div>
+            </div>
+            <div class="kpi-strip">
+                <div class="kpi"><div class="kpi-label">Take-home / paycheck</div><div class="kpi-value" id="kpiTakeHome">—</div><div class="kpi-sub" id="kpiTakeHomeSub">Enter your pay to start</div></div>
+                <div class="kpi"><div class="kpi-label">Spendable / month</div><div class="kpi-value" id="kpiMonthly">—</div><div class="kpi-sub" id="kpiMonthlySub">Average after taxes & savings</div></div>
+                <div class="kpi"><div class="kpi-label">Left over / month</div><div class="kpi-value" id="kpiLeftover">—</div><div class="kpi-sub" id="kpiLeftoverSub">After your budget</div></div>
+                <div class="kpi"><div class="kpi-label" id="kpiTaxLabel">Tax refund</div><div class="kpi-value" id="kpiTax">—</div><div class="kpi-sub" id="kpiTaxSub">Federal, at filing time</div></div>
+                <div class="kpi"><div class="kpi-label">Saved this year</div><div class="kpi-value" id="kpiSaved">—</div><div class="kpi-sub" id="kpiSavedSub">Retirement + HSA</div></div>
+            </div>
+        </header>
+
+        <div class="content">
+
+            <!-- ===================== Overview ===================== -->
+            <section class="view" id="view-overview" data-title="Overview" data-sub="Your paycheck, taxes and budget at a glance">
+                <div class="alerts hidden" id="dataBanner"></div>
+
+                <div class="hero" id="overviewEmpty">
+                    <div>
+                        <h2>See exactly where every paycheck goes.</h2>
+                        <p>Enter your pay and benefits once — Budget Builder works out your taxes, retirement savings and a monthly budget for the whole year, paycheck by paycheck. Everything stays in your browser.</p>
+                        <button class="btn" onclick="showView('income')">Start with your pay →</button>
+                    </div>
+                    <div class="hero-steps">
+                        <div class="hero-step"><b>1</b>Income — salary or hourly, state, pay schedule</div>
+                        <div class="hero-step"><b>2</b>Benefits — only the ones you actually have</div>
+                        <div class="hero-step"><b>3</b>Budget — bills, spending, savings and giving</div>
+                    </div>
+                </div>
+
+                <div class="stack hidden" id="overviewContent">
+                    <div class="grid grid-main">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-income"/></svg></div>
+                                <div><div class="panel-title">Where your paycheck goes</div><div class="panel-desc" id="donutDesc">First paycheck of the year</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="donut-wrap">
+                                    <div class="chart" id="paycheckDonut"></div>
+                                    <div class="donut-legend" id="paycheckLegend"></div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Catch-up must be Roth?</label>
-                            <select id="rothCatchUp" onchange="calculate();">
-                                <option value="auto" selected>Auto (from your pay)</option>
-                                <option value="yes">Yes — last year's wages over the limit</option>
-                                <option value="no">No</option>
-                            </select>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
+                                <div><div class="panel-title">Your year at a glance</div><div class="panel-desc" id="glanceDesc"></div></div>
+                            </div>
+                            <div class="panel-body"><div class="stat-list" id="glanceList"></div></div>
                         </div>
                     </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Children under 17</label>
-                            <input type="number" id="children" placeholder="0" min="0" max="20" step="1" oninput="calculate();">
+
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon blue"><svg class="icon"><use href="#i-trend"/></svg></div>
+                            <div><div class="panel-title">Take-home, paycheck by paycheck</div><div class="panel-desc">Changes when your 401(k) maxes out or you pass the Social Security wage base</div></div>
                         </div>
-                        <div class="form-group">
-                            <label>Other dependents</label>
-                            <input type="number" id="otherDependents" placeholder="0" min="0" max="20" step="1" oninput="calculate();">
+                        <div class="panel-body">
+                            <div class="chart" id="takeHomeChart"></div>
+                            <div class="legend" id="takeHomeLegend"></div>
                         </div>
                     </div>
-                    <div class="checkbox-row">
-                        <label class="check"><input type="checkbox" id="w4Dependents" checked onchange="calculate();"> Dependents claimed on my W-4 (Step 3)</label>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Local Income Tax %</label>
-                            <input type="number" id="localTax" placeholder="e.g. 3.876 for NYC" min="0" max="10" step="0.01" oninput="calculate();">
+
+                    <div class="grid grid-2">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon amber"><svg class="icon"><use href="#i-alert"/></svg></div>
+                                <div><div class="panel-title">Things to know</div><div class="panel-desc">Warnings and tips for your situation</div></div>
+                            </div>
+                            <div class="panel-body"><div class="alerts" id="planNotes"></div></div>
                         </div>
-                        <div class="form-group" id="waCaresExemptRow" style="justify-content: flex-end;">
-                            <label class="check"><input type="checkbox" id="waCaresExempt" onchange="calculate();"> WA Cares exempt</label>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-cashflow"/></svg></div>
+                                <div><div class="panel-title">Monthly cash flow</div><div class="panel-desc">Take-home minus your monthly budget</div></div>
+                                <button class="btn small panel-meta" onclick="showView('cashflow')">Details</button>
+                            </div>
+                            <div class="panel-body"><div class="chart" id="cashflowMini"></div></div>
                         </div>
                     </div>
                 </div>
-                <div>
-                    <div class="field-hint" style="margin-bottom: 0.5rem;">Itemized deductions — used only if they beat the standard deduction. State & local income tax is added automatically.</div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Property & other state/local taxes</label>
-                            <input type="text" id="itemSalt" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+            </section>
+
+            <!-- ===================== Income ===================== -->
+            <section class="view" id="view-income" data-title="Income" data-sub="Your pay, extra pay, household and withholding">
+                <div class="grid grid-side">
+                    <div class="stack">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-income"/></svg></div>
+                                <div><div class="panel-title">Pay</div><div class="panel-desc">Salary or hourly, where you live and how often you're paid</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field full">
+                                        <span class="field-label">How are you paid?</span>
+                                        <div class="seg" data-for="payType"></div>
+                                        <select id="payType" class="seg-source" onchange="calculate();">
+                                            <option value="salary" selected>Salary</option>
+                                            <option value="hourly">Hourly</option>
+                                        </select>
+                                    </div>
+                                    <div class="field full" id="salaryField">
+                                        <label for="annualSalary">Annual salary</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="annualSalary" inputmode="decimal" placeholder="85,000" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field hidden" id="hourlyRateField">
+                                        <label for="hourlyRate">Hourly rate</label>
+                                        <div class="affix has-pre has-suf"><span class="pre">$</span><input type="text" id="hourlyRate" inputmode="decimal" placeholder="30" oninput="handleCurrencyInput(this); calculate();"><span class="suf">/hr</span></div>
+                                    </div>
+                                    <div class="field hidden" id="hoursField">
+                                        <label for="hoursPerWeek">Hours per week</label>
+                                        <div class="affix has-suf wide"><input type="number" id="hoursPerWeek" placeholder="40" min="0" max="100" step="0.5" oninput="calculate();"><span class="suf">hrs / week</span></div>
+                                    </div>
+                                    <div class="field full">
+                                        <span class="field-label">Pay schedule</span>
+                                        <div class="seg" data-for="payFrequency"></div>
+                                        <select id="payFrequency" class="seg-source" onchange="calculate();">
+                                            <option value="52" data-short="Weekly">Weekly (52 paychecks)</option>
+                                            <option value="26" data-short="Every 2 weeks">Biweekly (26 paychecks)</option>
+                                            <option value="24" data-short="Twice a month" selected>Semi-monthly (24 paychecks)</option>
+                                            <option value="12" data-short="Monthly">Monthly (12 paychecks)</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="filingStatus">Filing status</label>
+                                        <select id="filingStatus" onchange="calculate();">
+                                            <option value="single">Single</option>
+                                            <option value="married_jointly">Married filing jointly</option>
+                                            <option value="married_separately">Married filing separately</option>
+                                            <option value="head_of_household">Head of household</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="state">State</label>
+                                        <select id="state" onchange="calculate();"></select>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="form-group">
-                            <label>Mortgage interest</label>
-                            <input type="text" id="itemMortgage" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon amber"><svg class="icon"><use href="#i-gift"/></svg></div>
+                                <div><div class="panel-title">Extra pay</div><div class="panel-desc">Turn on what applies to you</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <label class="toggle-row"><input type="checkbox" class="switch" id="hasBonus" onchange="calculate();"> Cash bonus</label>
+                                <div class="fields hidden" id="bonusFields" style="margin: 0.6rem 0 0.4rem;">
+                                    <div class="field">
+                                        <label for="bonusAnnual">Bonus amount (per year)</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="bonusAnnual" inputmode="decimal" placeholder="10,000" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="bonusMonth">Paid in</label>
+                                        <select id="bonusMonth" onchange="calculate();">
+                                            <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                                            <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                                            <option value="7">July</option><option value="8">August</option><option value="9" selected>September</option>
+                                            <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                                        </select>
+                                    </div>
+                                    <label class="toggle-row full"><input type="checkbox" class="switch" id="bonus401k" checked onchange="calculate();"> My 401(k) % also comes out of my bonus</label>
+                                </div>
+                                <div class="divider"></div>
+                                <label class="toggle-row"><input type="checkbox" class="switch" id="hasRsu" onchange="calculate();"> RSUs / stock that vests</label>
+                                <div class="fields hidden" id="rsuFields" style="margin-top: 0.6rem;">
+                                    <div class="field">
+                                        <label for="rsuAnnual">Value vesting this year</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="rsuAnnual" inputmode="decimal" placeholder="40,000" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="rsuSchedule">Vest schedule</label>
+                                        <select id="rsuSchedule" onchange="calculate();">
+                                            <option value="quarterly-feb" selected>Quarterly (Feb, May, Aug, Nov)</option>
+                                            <option value="quarterly-mar">Quarterly (Mar, Jun, Sep, Dec)</option>
+                                            <option value="quarterly-jan">Quarterly (Jan, Apr, Jul, Oct)</option>
+                                            <option value="monthly">Monthly</option>
+                                            <option value="semiannual">Twice a year (Mar, Sep)</option>
+                                            <option value="annual">Once a year (Mar)</option>
+                                        </select>
+                                    </div>
+                                    <label class="toggle-row full"><input type="checkbox" class="switch" id="rsuAsCash" onchange="calculate();"> I sell shares at vest (count them as spendable cash)</label>
+                                    <div class="hint full">Bonuses and RSUs are withheld at a flat 22% federal rate (37% above $1M). The Taxes page shows whether that's enough.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon blue"><svg class="icon"><use href="#i-user"/></svg></div>
+                                <div><div class="panel-title">Household</div><div class="panel-desc">For credits, catch-up contributions and joint returns</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="age">Your age at year end</label>
+                                        <input type="number" id="age" placeholder="e.g. 35" min="14" max="110" step="1" oninput="calculate();">
+                                    </div>
+                                    <div class="field">
+                                        <label for="localTax">Local income tax</label>
+                                        <div class="affix has-suf"><input type="number" id="localTax" placeholder="0" min="0" max="10" step="0.01" oninput="calculate();"><span class="suf">%</span></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="children">Children under 17</label>
+                                        <input type="number" id="children" placeholder="0" min="0" max="20" step="1" oninput="calculate();">
+                                    </div>
+                                    <div class="field">
+                                        <label for="otherDependents">Other dependents</label>
+                                        <input type="number" id="otherDependents" placeholder="0" min="0" max="20" step="1" oninput="calculate();">
+                                    </div>
+                                    <div class="field full hidden" id="spouseFields">
+                                        <div class="fields">
+                                            <div class="field">
+                                                <label for="spouseWages">Spouse's taxable wages (W-2 box 1)</label>
+                                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="spouseWages" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                            </div>
+                                            <div class="field">
+                                                <label for="spouseWithholding">Spouse's federal withholding / yr</label>
+                                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="spouseWithholding" inputmode="decimal" placeholder="Leave blank to estimate" oninput="handleCurrencyInput(this); calculate();"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="otherMonthlyIncome">Other take-home income / month</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="otherMonthlyIncome" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                        <span class="hint">Spouse's paycheck, side income, support — after tax</span>
+                                    </div>
+                                    <div class="field">
+                                        <label for="rothCatchUp">Catch-up must be Roth?</label>
+                                        <select id="rothCatchUp" onchange="calculate();">
+                                            <option value="auto" selected>Auto (from your pay)</option>
+                                            <option value="yes">Yes — high earner last year</option>
+                                            <option value="no">No</option>
+                                        </select>
+                                    </div>
+                                    <label class="toggle-row full hidden" id="waCaresExemptRow"><input type="checkbox" class="switch" id="waCaresExempt" onchange="calculate();"> I'm exempt from WA Cares</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon"><svg class="icon"><use href="#i-pen"/></svg></div>
+                                <div><div class="panel-title">Withholding (W-4)</div><div class="panel-desc">What you told your employer</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="w4Extra">Extra withholding per paycheck (4c)</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="w4Extra" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field" style="justify-content: flex-end;">
+                                        <label class="toggle-row"><input type="checkbox" class="switch" id="w4Step2" onchange="calculate();"> Step 2 checked (two jobs)</label>
+                                        <label class="toggle-row"><input type="checkbox" class="switch" id="w4Dependents" checked onchange="calculate();"> Dependents claimed (Step 3)</label>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Charitable gifts</label>
-                            <input type="text" id="itemCharitable" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+
+                    <div class="panel sticky">
+                        <div class="panel-head">
+                            <div class="panel-icon green"><svg class="icon"><use href="#i-taxes"/></svg></div>
+                            <div><div class="panel-title">Paycheck preview</div><div class="panel-desc" id="previewDesc">Your first paycheck</div></div>
                         </div>
-                        <div class="form-group">
-                            <label>Other itemized</label>
-                            <input type="text" id="itemOther" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                        <div class="panel-body"><div class="stat-list" id="paycheckPreview"></div></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== Benefits ===================== -->
+            <section class="view" id="view-benefits" data-title="Benefits" data-sub="Retirement, health accounts, stock purchase and other payroll deductions">
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon"><svg class="icon"><use href="#i-benefits"/></svg></div>
+                        <div><div class="panel-title">What comes out of your paycheck?</div><div class="panel-desc">Pick what you have — everything else stays out of the way.</div></div>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chips" id="featureChips">
+                            <label class="chip"><input type="checkbox" id="has401k" checked onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Retirement plan</label>
+                            <label class="chip"><input type="checkbox" id="hasHealth" checked onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Health insurance</label>
+                            <label class="chip"><input type="checkbox" id="hasHsa" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>HSA</label>
+                            <label class="chip"><input type="checkbox" id="hasFsa" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>FSA</label>
+                            <label class="chip"><input type="checkbox" id="hasEspp" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Stock purchase (ESPP)</label>
+                            <label class="chip"><input type="checkbox" id="hasCustom" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Other deductions</label>
                         </div>
                     </div>
                 </div>
-            </div>
+
+                <div class="grid grid-side">
+                    <div class="stack">
+                        <div class="panel" id="panel401k">
+                            <div class="panel-head">
+                                <div class="panel-icon"><svg class="icon"><use href="#i-trend"/></svg></div>
+                                <div><div class="panel-title">Retirement plan</div><div class="panel-desc">401(k), 403(b), 457 or TSP</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="contrib401k">You contribute</label>
+                                        <div class="affix has-suf wide"><input type="number" id="contrib401k" placeholder="6" min="0" max="100" step="0.5" oninput="calculate();"><span class="suf">% of pay</span></div>
+                                        <span class="hint" id="catchUpHint"></span>
+                                    </div>
+                                    <div class="field">
+                                        <span class="field-label">Contribution type</span>
+                                        <div class="seg" data-for="deferralType"></div>
+                                        <select id="deferralType" class="seg-source" onchange="calculate();">
+                                            <option value="pretax" data-short="Pre-tax" selected>Pre-tax (traditional)</option>
+                                            <option value="roth" data-short="Roth">Roth</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="employerMatch">Employer matches</label>
+                                        <div class="affix has-suf wide"><input type="number" id="employerMatch" placeholder="e.g. 50" min="0" max="200" step="1" oninput="calculate();"><span class="suf">% of yours</span></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="matchCapPct">…on contributions up to</label>
+                                        <div class="affix has-suf wide"><input type="number" id="matchCapPct" placeholder="No cap" min="0" max="100" step="0.5" oninput="calculate();"><span class="suf">% of pay</span></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="employerContrib">Employer contribution (no match needed)</label>
+                                        <div class="affix has-suf wide"><input type="number" id="employerContrib" placeholder="0" min="0" max="25" step="0.5" oninput="calculate();"><span class="suf">% of pay</span></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="afterTax401k">After-tax (mega backdoor Roth)</label>
+                                        <div class="affix has-suf wide"><input type="number" id="afterTax401k" placeholder="0" min="0" max="100" step="0.5" oninput="calculate();"><span class="suf">% of pay</span></div>
+                                    </div>
+                                    <label class="toggle-row full"><input type="checkbox" class="switch" id="matchTrueUp" onchange="calculate();"> Plan does a year-end match true-up</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel" id="panelHealth">
+                            <div class="panel-head">
+                                <div class="panel-icon red"><svg class="icon"><use href="#i-heart"/></svg></div>
+                                <div><div class="panel-title">Health insurance</div><div class="panel-desc">Medical, dental and vision premiums are pre-tax (Section 125)</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="healthPremiums">Premiums per paycheck</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="healthPremiums" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel" id="panelHsa">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-benefits"/></svg></div>
+                                <div><div class="panel-title">Health savings account (HSA)</div><div class="panel-desc">Needs a high-deductible health plan</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field full">
+                                        <span class="field-label">Coverage</span>
+                                        <div class="seg" data-for="hsaCoverage"></div>
+                                        <select id="hsaCoverage" class="seg-source" onchange="calculate();">
+                                            <option value="self" data-short="Just me" selected>Self-only</option>
+                                            <option value="family" data-short="Family">Family</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="hsaPerPaycheck">You put in per paycheck</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="hsaPerPaycheck" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="hsaEmployer">Employer puts in per year</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="hsaEmployer" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel" id="panelFsa">
+                            <div class="panel-head">
+                                <div class="panel-icon blue"><svg class="icon"><use href="#i-benefits"/></svg></div>
+                                <div><div class="panel-title">Flexible spending accounts (FSA)</div><div class="panel-desc">Use-it-or-lose-it accounts for health or dependent care</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="healthFsa">Health FSA per paycheck</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="healthFsa" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="dcfsa">Dependent care FSA per year</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="dcfsa" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel" id="panelEspp">
+                            <div class="panel-head">
+                                <div class="panel-icon amber"><svg class="icon"><use href="#i-trend"/></svg></div>
+                                <div><div class="panel-title">Employee stock purchase plan</div><div class="panel-desc" id="esppAmount">After-tax; capped by the $25,000 purchase limit</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="espp">You contribute</label>
+                                        <div class="affix has-suf wide"><input type="number" id="espp" placeholder="0" min="0" max="15" step="0.5" oninput="calculate();"><span class="suf">% of pay</span></div>
+                                    </div>
+                                    <div class="field">
+                                        <label for="esppDiscount">Plan discount</label>
+                                        <div class="affix has-suf"><input type="number" id="esppDiscount" placeholder="15" value="15" min="0" max="15" step="1" oninput="calculate();"><span class="suf">%</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="panel" id="panelCustom">
+                            <div class="panel-head">
+                                <div class="panel-icon"><svg class="icon"><use href="#i-pen"/></svg></div>
+                                <div><div class="panel-title">Other payroll deductions</div><div class="panel-desc">Life/disability insurance, commuter, union dues, payroll giving…</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div id="customDeductionList"></div>
+                                <button class="btn-add" onclick="addDeduction(); calculate();">+ Add a deduction</button>
+                                <div class="hint" style="margin-top: 0.6rem;"><b>Pre-tax</b> lowers income tax · <b>Pre-tax (no FICA)</b> also skips Social Security & Medicare (Section 125 plans) · <b>After-tax</b> changes nothing tax-wise · <b>Charity</b> is after-tax and counts toward your charitable deduction.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stack">
+                        <div class="panel" id="frontloadCard">
+                            <div class="panel-head">
+                                <div class="panel-icon"><svg class="icon"><use href="#i-trend"/></svg></div>
+                                <div><div class="panel-title">Retirement tracker</div><div class="panel-desc" id="frontloadDesc"></div></div>
+                            </div>
+                            <div class="panel-body" id="frontloadContent"></div>
+                        </div>
+                        <div class="panel" id="hsaTrackerCard">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-benefits"/></svg></div>
+                                <div><div class="panel-title">HSA tracker</div><div class="panel-desc" id="hsaDesc"></div></div>
+                            </div>
+                            <div class="panel-body" id="hsaTrackerContent"></div>
+                        </div>
+                        <div class="panel" id="projectionCard">
+                            <div class="panel-head">
+                                <div class="panel-icon blue"><svg class="icon"><use href="#i-calendar"/></svg></div>
+                                <div><div class="panel-title">How fast could you max out?</div><div class="panel-desc">Salary needed at your contribution rate</div></div>
+                            </div>
+                            <div class="panel-body" id="projectionContent"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== Budget ===================== -->
+            <section class="view" id="view-budget" data-title="Budget" data-sub="A monthly plan for your take-home pay">
+                <div class="grid grid-main">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon"><svg class="icon"><use href="#i-budget"/></svg></div>
+                            <div><div class="panel-title">Your monthly plan</div><div class="panel-desc" id="budgetDesc">Compared with your average monthly take-home</div></div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="donut-wrap">
+                                <div class="chart" id="budgetDonut"></div>
+                                <div class="donut-legend" id="budgetLegend"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon green"><svg class="icon"><use href="#i-income"/></svg></div>
+                            <div><div class="panel-title">Summary</div><div class="panel-desc">Per month</div></div>
+                        </div>
+                        <div class="panel-body"><div class="stat-list" id="budgetSummary"></div></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon blue"><svg class="icon"><use href="#i-home"/></svg></div>
+                            <div><div class="panel-title">Bills</div><div class="panel-desc">Fixed monthly costs</div></div>
+                            <span class="panel-meta cat-total" id="billsTotal"></span>
+                        </div>
+                        <div class="panel-body">
+                            <div id="billsList"></div>
+                            <button class="btn-add" onclick="addItem('bills'); calculate();">+ Add bill</button>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon red"><svg class="icon"><use href="#i-cart"/></svg></div>
+                            <div><div class="panel-title">Spending</div><div class="panel-desc">Day-to-day and flexible</div></div>
+                            <span class="panel-meta cat-total" id="spendingTotal"></span>
+                        </div>
+                        <div class="panel-body">
+                            <div id="spendingList"></div>
+                            <button class="btn-add" onclick="addItem('spending'); calculate();">+ Add expense</button>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon green"><svg class="icon"><use href="#i-trend"/></svg></div>
+                            <div><div class="panel-title">Savings goals</div><div class="panel-desc">On top of payroll savings like your 401(k)</div></div>
+                            <span class="panel-meta cat-total" id="savingsTotal"></span>
+                        </div>
+                        <div class="panel-body">
+                            <div id="savingsList"></div>
+                            <button class="btn-add" onclick="addItem('savings'); calculate();">+ Add savings goal</button>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon amber"><svg class="icon"><use href="#i-heart"/></svg></div>
+                            <div><div class="panel-title">Giving</div><div class="panel-desc">Charities, place of worship, causes</div></div>
+                            <span class="panel-meta cat-total" id="givingTotal"></span>
+                        </div>
+                        <div class="panel-body">
+                            <div id="givingList"></div>
+                            <button class="btn-add" onclick="addItem('giving'); calculate();">+ Add a gift</button>
+                            <label class="toggle-row" style="margin-top: 0.75rem;"><input type="checkbox" class="switch" id="givingDeductible" checked onchange="calculate();"> These are gifts to qualified charities (tax-deductible)</label>
+                            <div class="hint" id="givingHint"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== Debt ===================== -->
+            <section class="view" id="view-debt" data-title="Debt payoff" data-sub="Pay debts down with what's left after your budget">
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon red"><svg class="icon"><use href="#i-debt"/></svg></div>
+                        <div><div class="panel-title">Your debts</div><div class="panel-desc">Balance, interest rate, minimum payment and an optional payoff date</div></div>
+                    </div>
+                    <div class="panel-body">
+                        <div id="debtList"></div>
+                        <button class="btn-add" onclick="addDebt();">+ Add debt</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon green"><svg class="icon"><use href="#i-trend"/></svg></div>
+                        <div><div class="panel-title">Payoff plan</div><div class="panel-desc">Avalanche vs. snowball, using your monthly surplus</div></div>
+                    </div>
+                    <div class="panel-body" id="debtAnalysis"><div class="empty-note">Add a debt to see your payoff plan.</div></div>
+                </div>
+            </section>
+
+            <!-- ===================== Taxes ===================== -->
+            <section class="view" id="view-taxes" data-title="Taxes" data-sub="What's withheld, what you'll owe, and why">
+                <div class="grid grid-main">
+                    <div class="panel" id="taxRefundCard">
+                        <div class="panel-head">
+                            <div class="panel-icon"><svg class="icon"><use href="#i-taxes"/></svg></div>
+                            <div><div class="panel-title">Refund estimator</div><div class="panel-desc">Withholding vs. your estimated return</div></div>
+                        </div>
+                        <div class="panel-body" id="taxRefundContent"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon red"><svg class="icon"><use href="#i-pulse"/></svg></div>
+                            <div><div class="panel-title">Taxes this year</div><div class="panel-desc">First paycheck and full year</div></div>
+                        </div>
+                        <div class="panel-body"><div class="stat-list" id="taxBreakdown"></div></div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon amber"><svg class="icon"><use href="#i-pen"/></svg></div>
+                        <div><div class="panel-title">Itemized deductions</div><div class="panel-desc">Only used if they beat the standard deduction. Your state income tax and Giving budget are added automatically.</div></div>
+                    </div>
+                    <div class="panel-body">
+                        <div class="fields three" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+                            <div class="field">
+                                <label for="itemSalt">Property & other state/local taxes</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="itemSalt" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                            </div>
+                            <div class="field">
+                                <label for="itemMortgage">Mortgage interest</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="itemMortgage" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                            </div>
+                            <div class="field">
+                                <label for="itemCharitable">Other charitable gifts</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="itemCharitable" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                            </div>
+                            <div class="field">
+                                <label for="itemOther">Other itemized</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="itemOther" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                            </div>
+                        </div>
+                        <div class="alerts" id="deductionSummary" style="margin-top: 1rem;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== Cash flow ===================== -->
+            <section class="view" id="view-cashflow" data-title="Cash flow" data-sub="Month by month, and every single paycheck">
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon green"><svg class="icon"><use href="#i-cashflow"/></svg></div>
+                        <div><div class="panel-title">Monthly cash flow</div><div class="panel-desc">Bars show each month's surplus or shortfall; the line is your running balance</div></div>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chart" id="cashflowChart"></div>
+                        <div class="legend">
+                            <span class="legend-item"><span class="swatch" style="background: var(--green)"></span>Surplus</span>
+                            <span class="legend-item"><span class="swatch" style="background: var(--red)"></span>Shortfall</span>
+                            <span class="legend-item"><span class="swatch" style="background: var(--accent)"></span>Running balance</span>
+                        </div>
+                        <div class="divider"></div>
+                        <div id="cashflowContent"></div>
+                    </div>
+                </div>
+                <div class="panel" id="scheduleCard">
+                    <div class="panel-head">
+                        <div class="panel-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
+                        <div><div class="panel-title">Every paycheck</div><div class="panel-desc" id="scheduleDesc"></div></div>
+                    </div>
+                    <div class="panel-body" id="scheduleContent"></div>
+                </div>
+            </section>
+
+            <!-- ===================== Settings ===================== -->
+            <section class="view" id="view-settings" data-title="Data & settings" data-sub="Tax data sources, saving, sharing, export and appearance" data-print="skip">
+                <div class="grid grid-2">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div class="panel-icon green"><svg class="icon"><use href="#i-data"/></svg></div>
+                            <div><div class="panel-title">Tax data</div><div class="panel-desc">Limits and rates for the selected year, with sources</div></div>
+                            <span class="panel-meta" id="dataStatus"></span>
+                        </div>
+                        <div class="panel-body" id="limitsDisplay"></div>
+                    </div>
+                    <div class="stack">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon"><svg class="icon"><use href="#i-share"/></svg></div>
+                                <div><div class="panel-title">Save & share</div><div class="panel-desc">Presets stay in this browser. Links carry your numbers in the URL — share carefully.</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="inline-form">
+                                    <input type="text" class="control" id="presetNameInput" placeholder="Name this plan, e.g. 2027 base case">
+                                    <button class="btn primary" onclick="savePresetFromUI();">Save</button>
+                                </div>
+                                <div class="preset-list" id="presetList"></div>
+                                <div class="divider"></div>
+                                <button class="btn" onclick="copyShareLink();"><svg class="icon"><use href="#i-share"/></svg>Copy share link</button>
+                            </div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-download"/></svg></div>
+                                <div><div class="panel-title">Export to Excel</div><div class="panel-desc">A summary sheet plus every paycheck</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="fields">
+                                    <div class="field">
+                                        <label for="sheetName">Sheet name</label>
+                                        <input type="text" id="sheetName" placeholder="e.g. 2027 plan">
+                                    </div>
+                                    <div class="field">
+                                        <label for="excelUpload">Add to an existing workbook</label>
+                                        <input type="file" id="excelUpload" accept=".xlsx" class="control" style="padding-top: 0.45rem;">
+                                    </div>
+                                </div>
+                                <button class="btn primary" style="margin-top: 0.9rem;" onclick="exportToExcel();"><svg class="icon"><use href="#i-download"/></svg>Export</button>
+                                <div class="hint" id="exportStatus" style="margin-top: 0.5rem;"></div>
+                            </div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <div class="panel-icon blue"><svg class="icon"><use href="#i-settings"/></svg></div>
+                                <div><div class="panel-title">Appearance & app</div></div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="field">
+                                    <span class="field-label">Theme</span>
+                                    <div class="seg" data-for="themeMode"></div>
+                                    <select id="themeMode" class="seg-source" onchange="setThemeMode(this.value);">
+                                        <option value="system">System</option>
+                                        <option value="light">Light</option>
+                                        <option value="dark">Dark</option>
+                                    </select>
+                                </div>
+                                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap;">
+                                    <button class="btn hidden" id="installBtn" onclick="installApp();"><svg class="icon"><use href="#i-install"/></svg>Install as an app</button>
+                                    <button class="btn" onclick="printBudget();"><svg class="icon"><use href="#i-print"/></svg>Print</button>
+                                    <button class="btn" onclick="resetAll();">Start over</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon"><svg class="icon"><use href="#i-help"/></svg></div>
+                        <div><div class="panel-title">How it works</div></div>
+                    </div>
+                    <div class="panel-body help grid grid-2">
+                        <div>
+                            <h3>Paycheck by paycheck</h3>
+                            <p>Every paycheck for the year is placed on a real pay date and run through the same steps payroll uses: retirement and benefit deductions (stopping at IRS limits), federal withholding by the IRS percentage method, Social Security (which stops at the wage base), Medicare, state tax and state programs. Bonuses and RSUs are withheld at the flat supplemental rate.</p>
+                            <h3>Only what applies to you</h3>
+                            <p>Turn benefits on or off on the Benefits page. Match formulas like "50% up to 6% of pay", employer contributions, hourly pay, health premiums and any other deduction (with its tax treatment) are supported, so it works for most W-2 jobs — not just one employer.</p>
+                            <h3>Giving</h3>
+                            <p>Giving has its own budget category. When the gifts go to qualified charities, they flow into your charitable deduction automatically — itemized, or the non-itemizer deduction from 2026 ($1,000 single / $2,000 joint).</p>
+                        </div>
+                        <div>
+                            <h3>Staying current</h3>
+                            <p>All yearly numbers live in one data file with sources. If a year isn't published yet, those numbers fall back to the previous year and are marked <span class="badge est">est.</span>. A scheduled check opens a reminder when the IRS publishes new figures.</p>
+                            <h3>Your privacy</h3>
+                            <p>Everything runs in your browser — nothing is sent to a server. Presets are stored in this browser; share links put your numbers in the link itself.</p>
+                            <h3>Not covered</h3>
+                            <ul>
+                                <li>Self-employment / 1099 income, investment income, AMT</li>
+                                <li>Tips and overtime deductions, pensions</li>
+                                <li>Local taxes beyond a flat rate; state exemption phase-outs</li>
+                            </ul>
+                            <p style="margin-top: 0.5rem;">These are estimates, not tax advice.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </div>
-    </div>
-
-    <!-- Row 2: Tax Breakdown & Summary -->
-    <div class="card">
-        <h2><span class="icon icon-tax">📊</span> Tax Breakdown <span class="section-total-inline">first paycheck · annual totals below each</span></h2>
-        <div class="summary-grid" id="taxBreakdown">
-            <!-- Filled by JS -->
-        </div>
-        <div id="planNotes"></div>
-    </div>
-
-    <!-- Row 2.5: 401k Front-Load Tracker -->
-    <div class="card" id="frontloadCard" style="display:none;">
-        <h2><span class="icon icon-savings">🚀</span> 401(k) Front-Load Tracker</h2>
-        <div id="frontloadContent"></div>
-    </div>
-
-    <!-- Row 2.55: 401k Projection Calculator -->
-    <div class="card" id="projectionCard" style="display:none;">
-        <h2><span class="icon icon-income">🎯</span> 401(k) Max-Out Projection</h2>
-        <div id="projectionContent"></div>
-    </div>
-
-    <!-- Row 2.6: HSA Max Tracker -->
-    <div class="card" id="hsaTrackerCard" style="display:none;">
-        <h2><span class="icon icon-deductions">💊</span> HSA Max Tracker</h2>
-        <div id="hsaTrackerContent"></div>
-    </div>
-
-    <!-- Row 3: Budget Sections -->
-    <div class="grid-2">
-        <div class="card">
-            <h2><span class="icon icon-bills">🏠</span> Bills <span class="section-total-inline" id="billsTotal"></span></h2>
-            <div class="field-hint" style="margin-bottom: 0.5rem;">Enter monthly amounts.</div>
-            <div id="billsList"></div>
-            <button class="btn-add" onclick="addItem('bills');">+ Add Bill</button>
-        </div>
-        <div class="card">
-            <h2><span class="icon icon-spending">🛒</span> Spending <span class="section-total-inline" id="spendingTotal"></span></h2>
-            <div id="spendingList"></div>
-            <button class="btn-add" onclick="addItem('spending');">+ Add Expense</button>
-        </div>
-    </div>
-
-    <div class="card">
-        <h2><span class="icon icon-savings">📈</span> Savings Goals <span class="section-total-inline" id="savingsTotal"></span></h2>
-        <div id="savingsList"></div>
-        <button class="btn-add" onclick="addItem('savings');">+ Add Savings Goal</button>
-    </div>
-
-    <!-- Row 4: Dashboard -->
-    <div class="card">
-        <h2><span class="icon icon-summary">📋</span> Budget Summary</h2>
-        <div class="paycheck-card">
-            <div class="paycheck-label">Take-Home Per Paycheck</div>
-            <div class="paycheck-amount" id="takeHomeAmount">$0.00</div>
-            <div class="paycheck-sub" id="takeHomeSub">Enter your salary above</div>
-        </div>
-        <div class="summary-grid" id="summaryStats">
-            <!-- Filled by JS -->
-        </div>
-        <h3 style="font-size: 0.95rem; margin-bottom: 1rem; color: var(--text-dim);">Per-Paycheck Breakdown</h3>
-        <div id="breakdownBars"></div>
-    </div>
-
-    <!-- Row 4.5: Cash Flow Analysis -->
-    <div class="card" id="cashflowCard" style="display:none;">
-        <h2><span class="icon icon-summary">📊</span> Annual Cash Flow Analysis</h2>
-        <div id="cashflowContent"></div>
-    </div>
-
-    <!-- Row 4.55: Paycheck-by-paycheck schedule -->
-    <div class="card" id="scheduleCard" style="display:none;">
-        <h2><span class="icon icon-income">🗓️</span> Paycheck-by-Paycheck Schedule</h2>
-        <div id="scheduleContent"></div>
-    </div>
-
-    <!-- Row 4.8: Tax Refund Estimator -->
-    <div class="card" id="taxRefundCard" style="display:none;">
-        <h2><span class="icon icon-tax">🧾</span> Tax Refund Estimator</h2>
-        <div id="taxRefundContent"></div>
-    </div>
-
-    <!-- Row 4.6: Debt Payoff Planner -->
-    <div class="card">
-        <h2><span class="icon icon-tax">💳</span> Debt Payoff Planner</h2>
-        <div id="debtList"></div>
-        <button class="btn-add" onclick="addDebt();">+ Add Debt</button>
-        <div id="debtAnalysis" style="margin-top: 1rem;"></div>
-    </div>
-
-    <!-- Row 5: Export to Excel -->
-    <div class="card">
-        <h2><span class="icon icon-income">📤</span> Export to Excel</h2>
-        <div class="form-row">
-            <div class="form-group">
-                <label>Sheet Name</label>
-                <input type="text" id="sheetName" placeholder="e.g. March 2026" value="">
-            </div>
-            <div class="form-group">
-                <label>Upload Existing Workbook (optional)</label>
-                <input type="file" id="excelUpload" accept=".xlsx,.xls" style="padding: 0.45rem;">
-            </div>
-        </div>
-        <button class="btn-add" onclick="exportToExcel();" style="background: rgba(0,184,148,0.15); color: var(--green); border-color: var(--green); font-weight: 600;">
-            📥 Export Budget to Excel
-        </button>
-        <div id="exportStatus" style="font-size: 0.82rem; color: var(--text-dim); margin-top: 0.5rem;"></div>
-    </div>
-
+    </main>
 </div>
 
-
-
-<div id="whatIfModal" onclick="if(event.target===this)closeWhatIf();">
+<!-- ===================== What-If modal ===================== -->
+<div id="whatIfModal" onclick="if (event.target === this) closeWhatIf();">
     <div class="whatif-container">
-        <button class="whatif-close" onclick="closeWhatIf();">✕</button>
-        <h2>🔀 What-If Scenario Comparison</h2>
-        <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 1.5rem;">
-            Compare your current budget against a hypothetical scenario. Edit Scenario B and click Compare.
-        </p>
+        <button class="btn ghost icon-only whatif-close" onclick="closeWhatIf();" title="Close">✕</button>
+        <h2>What-if comparison</h2>
+        <p class="panel-desc" style="margin-bottom: 1rem;">Change scenario B and compare it with your current plan.</p>
         <div class="whatif-grid">
             <div class="whatif-column scenario-a">
-                <h3>📌 Scenario A (Current)</h3>
-                <div class="whatif-field">
-                    <label>Annual Salary</label>
-                    <input type="text" id="wifSalaryA" readonly style="opacity:0.7;">
-                </div>
-                <div class="whatif-field">
-                    <label>401(k) Employee %</label>
-                    <input type="text" id="wif401kA" readonly style="opacity:0.7;">
-                </div>
-                <div class="whatif-field">
-                    <label>After-Tax 401(k) %</label>
-                    <input type="text" id="wifAfterTaxA" readonly style="opacity:0.7;">
-                </div>
-                <div class="whatif-field">
-                    <label>Filing Status</label>
-                    <input type="text" id="wifFilingA" readonly style="opacity:0.7;">
-                </div>
-                <div class="whatif-field">
-                    <label>State</label>
-                    <input type="text" id="wifStateA" readonly style="opacity:0.7;">
-                </div>
-                <div class="whatif-field">
-                    <label>HSA Per Paycheck</label>
-                    <input type="text" id="wifHsaA" readonly style="opacity:0.7;">
-                </div>
-                <div class="whatif-field">
-                    <label>ESPP %</label>
-                    <input type="text" id="wifEsppA" readonly style="opacity:0.7;">
-                </div>
+                <h3>A · Current plan</h3>
+                <div class="whatif-field"><label>Annual pay</label><input type="text" id="wifSalaryA" readonly></div>
+                <div class="whatif-field"><label>401(k) %</label><input type="text" id="wif401kA" readonly></div>
+                <div class="whatif-field"><label>After-tax 401(k) %</label><input type="text" id="wifAfterTaxA" readonly></div>
+                <div class="whatif-field"><label>Filing status</label><input type="text" id="wifFilingA" readonly></div>
+                <div class="whatif-field"><label>State</label><input type="text" id="wifStateA" readonly></div>
+                <div class="whatif-field"><label>HSA per paycheck</label><input type="text" id="wifHsaA" readonly></div>
+                <div class="whatif-field"><label>ESPP %</label><input type="text" id="wifEsppA" readonly></div>
             </div>
-            <div class="whatif-diff-col">
-                <span class="diff-arrow">⟷</span>
-                <span>vs</span>
-            </div>
+            <div class="whatif-diff-col">vs</div>
             <div class="whatif-column scenario-b">
-                <h3>🧪 Scenario B (What-If)</h3>
-                <div class="whatif-field">
-                    <label>Annual Salary</label>
-                    <input type="text" id="wifSalaryB" placeholder="e.g. 120,000" oninput="handleCurrencyInput(this);">
-                </div>
-                <div class="whatif-field">
-                    <label>401(k) Employee %</label>
-                    <input type="number" id="wif401kB" placeholder="6" min="0" max="100" step="0.5">
-                </div>
-                <div class="whatif-field">
-                    <label>After-Tax 401(k) %</label>
-                    <input type="number" id="wifAfterTaxB" placeholder="0" min="0" max="100" step="0.5">
-                </div>
-                <div class="whatif-field">
-                    <label>Filing Status</label>
+                <h3>B · What if…</h3>
+                <div class="whatif-field"><label>Annual pay</label><input type="text" id="wifSalaryB" oninput="handleCurrencyInput(this);"></div>
+                <div class="whatif-field"><label>401(k) %</label><input type="number" id="wif401kB" min="0" max="100" step="0.5"></div>
+                <div class="whatif-field"><label>After-tax 401(k) %</label><input type="number" id="wifAfterTaxB" min="0" max="100" step="0.5"></div>
+                <div class="whatif-field"><label>Filing status</label>
                     <select id="wifFilingB">
                         <option value="single">Single</option>
-                        <option value="married_jointly">Married Filing Jointly</option>
-                        <option value="married_separately">Married Filing Separately</option>
-                        <option value="head_of_household">Head of Household</option>
+                        <option value="married_jointly">Married filing jointly</option>
+                        <option value="married_separately">Married filing separately</option>
+                        <option value="head_of_household">Head of household</option>
                     </select>
                 </div>
-                <div class="whatif-field">
-                    <label>State</label>
-                    <select id="wifStateB"></select>
-                </div>
-                <div class="whatif-field">
-                    <label>HSA Per Paycheck</label>
-                    <input type="text" id="wifHsaB" placeholder="0" oninput="handleCurrencyInput(this);">
-                </div>
-                <div class="whatif-field">
-                    <label>ESPP %</label>
-                    <input type="number" id="wifEsppB" placeholder="0" min="0" max="15" step="0.5">
-                </div>
+                <div class="whatif-field"><label>State</label><select id="wifStateB"></select></div>
+                <div class="whatif-field"><label>HSA per paycheck</label><input type="text" id="wifHsaB" oninput="handleCurrencyInput(this);"></div>
+                <div class="whatif-field"><label>ESPP %</label><input type="number" id="wifEsppB" min="0" max="15" step="0.5"></div>
             </div>
         </div>
-        <button class="whatif-compare-btn" onclick="runWhatIfComparison();">⚡ Compare Scenarios</button>
+        <button class="btn primary block whatif-compare-btn" onclick="runWhatIfComparison();">Compare</button>
         <div id="whatIfResults"></div>
     </div>
 </div>
 
-<!-- ============================================================
-     FEATURE: Toast Container (insert before </body>)
-     ============================================================ -->
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
 <script src="js/tax-data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/charts.js"></script>
 <script src="js/app.js"></script>
 <script src="js/debt.js"></script>
 <script src="js/excel-export.js"></script>
 <script src="js/features.js"></script>
-
 </body>
 </html>

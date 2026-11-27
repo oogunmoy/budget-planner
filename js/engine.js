@@ -29,21 +29,23 @@
         age: 0,
         deferralPct: 0,
         deferralType: 'pretax',
-        matchPct: 50,
+        matchPct: 0,
+        matchCapPct: 0,
+        matchTrueUp: false,
+        employerContribPct: 0,
         afterTaxPct: 0,
         esppPct: 0,
-        esppDiscountPct: 10,
+        esppDiscountPct: 15,
         hsaPerPaycheck: 0,
         hsaEmployerAnnual: 0,
         hsaCoverage: 'self',
         healthFsaPerPaycheck: 0,
         dcfsaAnnual: 0,
-        addInsurance: 0,
-        otherPreTax: 0,
-        legalPlan: 0,
-        ltdOffset: 0,
+        healthPremiums: 0,
+        customDeductions: [],
         w4Extra: 0,
         w4ClaimDependents: true,
+        w4Step2: false,
         bonusAnnual: 0,
         bonusMonth: 9,
         bonus401k: true,
@@ -53,11 +55,27 @@
         children: 0,
         otherDependents: 0,
         priorYearHighEarner: 'auto',
+        spouseWages: 0,
+        spouseFedWithholding: 0,
+        spouseWithholdingKnown: false,
+        otherMonthlyIncome: 0,
         itemized: { salt: 0, mortgage: 0, charitable: 0, other: 0 },
         localTaxPct: 0,
         waCaresExempt: false,
         monthlyExpenses: 0
     };
+
+    // pretax: reduces income tax only (e.g. some insurance); section125: also skips FICA
+    // (medical/dental/vision premiums); posttax: after taxes; charity: after taxes, deductible gift.
+    const DEDUCTION_KINDS = ['pretax', 'section125', 'posttax', 'charity'];
+
+    // Older presets/share links stored these employer-specific fields.
+    const LEGACY_DEDUCTIONS = [
+        ['addInsurance', 'AD&D insurance', 'pretax'],
+        ['otherPreTax', 'Other pre-tax', 'pretax'],
+        ['legalPlan', 'Legal plan', 'posttax'],
+        ['ltdOffset', 'LTD offset', 'posttax']
+    ];
 
     const EPS = 0.005;
 
@@ -85,10 +103,18 @@
             const d = DEFAULTS[k];
             if (typeof d === 'number') out[k] = Math.max(0, num(r[k], d));
             else if (typeof d === 'boolean') out[k] = r[k] === undefined ? d : !!r[k];
+            else if (Array.isArray(d)) out[k] = Array.isArray(r[k]) ? r[k] : [];
             else if (typeof d === 'object') out[k] = Object.assign({}, d, r[k] || {});
             else out[k] = r[k] === undefined || r[k] === '' ? d : String(r[k]);
         }
         for (const k of Object.keys(out.itemized)) out.itemized[k] = Math.max(0, num(out.itemized[k], 0));
+        out.customDeductions = out.customDeductions
+            .map(d => ({ name: String((d && d.name) || 'Deduction').slice(0, 60), amount: Math.max(0, num(d && d.amount, 0)), kind: DEDUCTION_KINDS.includes(d && d.kind) ? d.kind : 'posttax' }))
+            .filter(d => d.amount > 0);
+        for (const [key, name, kind] of LEGACY_DEDUCTIONS) {
+            const v = Math.max(0, num(r[key], 0));
+            if (v > 0) out.customDeductions.push({ name, amount: v, kind });
+        }
         out.year = clampYear(out.year);
         if (![12, 24, 26, 52].includes(out.payFrequency)) out.payFrequency = 24;
         out.bonusMonth = Math.min(12, Math.max(1, Math.round(out.bonusMonth) || 9));
@@ -96,6 +122,7 @@
         out.otherDependents = Math.round(out.otherDependents);
         out.age = Math.round(out.age);
         out.esppDiscountPct = Math.min(50, out.esppDiscountPct);
+        if (out.filingStatus !== 'married_jointly') { out.spouseWages = 0; out.spouseFedWithholding = 0; }
         return out;
     }
 
@@ -183,7 +210,17 @@
         const dcfsaAnnual = Math.min(inp.dcfsaAnnual, dcfsaLimit);
         const esppCap = C.esppAnnualLimit * (1 - inp.esppDiscountPct / 100);
         const w4Credits = inp.w4ClaimDependents ? inp.children * CR.childTaxCredit + inp.otherDependents * CR.otherDependentCredit : 0;
-        const withholdingStd = (B.withholdingStandardDeduction || B.standardDeduction)[fs];
+        const baseWithholdingStd = (B.withholdingStandardDeduction || B.standardDeduction)[fs];
+        // W-4 Step 2 (multiple jobs / working spouse): Pub. 15-T halves the bracket widths and standard amount.
+        const withholdingRates = inp.w4Step2 ? rates.map(([t, r]) => [t / 2, r]) : rates;
+        const withholdingStd = inp.w4Step2 ? baseWithholdingStd / 2 : baseWithholdingStd;
+
+        // Other payroll deductions, per paycheck, by tax treatment
+        const perKind = kind => inp.customDeductions.filter(d => d.kind === kind).reduce((s, d) => s + d.amount, 0);
+        const customPreTax = perKind('pretax');
+        const customSection125 = perKind('section125') + inp.healthPremiums;
+        const customPostTax = perKind('posttax');
+        const charityPayroll = perKind('charity');
 
         if (inp.dcfsaAnnual > dcfsaLimit) warnings.push(`Dependent care FSA is capped at ${money(dcfsaLimit)} for ${inp.year}; using that amount.`);
         if (inp.hsaEmployerAnnual > hsaLimit) warnings.push(`Employer HSA money (${money(inp.hsaEmployerAnnual)}) is more than the ${money(hsaLimit)} limit.`);
@@ -213,11 +250,12 @@
 
         // ---- Year-to-date accumulators ----
         const ytd = {
-            comp401k: 0, deferral: 0, catchUp: 0, match: 0, afterTax: 0,
+            comp401k: 0, deferral: 0, catchUp: 0, match: 0, employer: 0, afterTax: 0,
             hsaEmployee: 0, hsaEmployer: 0, healthFsa: 0, dcfsa: 0, espp: 0,
             ssWages: 0, medWages: 0, supplementalFed: 0, supplementalState: 0,
             program: {}
         };
+        const room415 = () => Math.max(0, R.total415 - ytd.deferral - ytd.match - ytd.employer - ytd.afterTax);
         let lostMatch = 0;
         let lostDeferral = 0;
         let compLimitHit = false;
@@ -231,31 +269,35 @@
             - (state.taxes401k ? 0 : estPreTaxDeferral)
             - (state.taxesHsa ? 0 : Math.min(inp.hsaPerPaycheck * n, hsaEmployeeCap))
             - Math.min(inp.healthFsaPerPaycheck * n, F.health) - dcfsaAnnual
-            - (inp.addInsurance + inp.otherPreTax) * n);
+            - (customPreTax + customSection125) * n);
 
         function contribute401k(amount) {
             const comp = Math.min(amount, Math.max(0, R.compLimit - ytd.comp401k));
-            if (comp < amount - EPS && (inp.deferralPct > 0 || inp.afterTaxPct > 0)) compLimitHit = true;
+            if (comp < amount - EPS && (inp.deferralPct > 0 || inp.afterTaxPct > 0 || inp.employerContribPct > 0)) compLimitHit = true;
             ytd.comp401k += comp;
             const desired = comp * inp.deferralPct / 100;
             // Elective deferrals count toward 415(c) too; catch-ups do not.
             const regularWanted = Math.min(desired, Math.max(0, R.deferral - ytd.deferral));
-            const regular = Math.min(regularWanted, Math.max(0, R.total415 - ytd.deferral - ytd.match - ytd.afterTax));
+            const regular = Math.min(regularWanted, room415());
             lostDeferral += regularWanted - regular;
             ytd.deferral += regular;
             const catchUp = catchUpLimit > 0 ? Math.min(desired - regularWanted, Math.max(0, catchUpLimit - ytd.catchUp)) : 0;
             ytd.catchUp += catchUp;
-            const matchWanted = regularWanted * inp.matchPct / 100;
-            const match = Math.min(matchWanted, Math.max(0, R.total415 - ytd.deferral - ytd.match - ytd.afterTax));
+            // Match: X% of what you defer, optionally only on deferrals up to Y% of this paycheck's pay.
+            const matchable = inp.matchCapPct > 0 ? Math.min(regularWanted, comp * inp.matchCapPct / 100) : regularWanted;
+            const matchWanted = matchable * inp.matchPct / 100;
+            const match = Math.min(matchWanted, room415());
             ytd.match += match;
             lostMatch += matchWanted - match;
+            const employer = Math.min(comp * inp.employerContribPct / 100, room415());
+            ytd.employer += employer;
             const afterTaxWanted = comp * inp.afterTaxPct / 100;
-            const afterTax = Math.min(afterTaxWanted, Math.max(0, R.total415 - ytd.deferral - ytd.match - ytd.afterTax));
+            const afterTax = Math.min(afterTaxWanted, room415());
             ytd.afterTax += afterTax;
             const regularPreTax = inp.deferralType === 'roth' ? 0 : regular;
             const catchUpPreTax = (inp.deferralType === 'roth' || rothCatchUpRequired) ? 0 : catchUp;
             return {
-                regular, catchUp, match, afterTax, afterTaxWanted,
+                regular, catchUp, match, employer, afterTax, afterTaxWanted,
                 preTax: regularPreTax + catchUpPreTax,
                 roth: regular + catchUp - regularPreTax - catchUpPreTax
             };
@@ -288,7 +330,7 @@
         const sum = obj => Object.values(obj).reduce((a, b) => a + b, 0);
         const paychecks = [];
         const supplemental = [];
-        const zero401k = { regular: 0, catchUp: 0, match: 0, afterTax: 0, afterTaxWanted: 0, preTax: 0, roth: 0 };
+        const zero401k = { regular: 0, catchUp: 0, match: 0, employer: 0, afterTax: 0, afterTaxWanted: 0, preTax: 0, roth: 0 };
 
         for (const ev of events) {
             if (ev.kind === 'regular') {
@@ -307,34 +349,35 @@
                 const espp = Math.min(esppWanted, Math.max(0, esppCap - ytd.espp));
                 if (espp < esppWanted - EPS) esppCapped = true;
                 ytd.espp += espp;
-                const otherPreTax = inp.addInsurance + inp.otherPreTax;
-                const section125 = hsa + healthFsa + dcfsa;
+                const otherPreTax = customPreTax;
+                const section125 = hsa + healthFsa + dcfsa + customSection125;
                 const fedTaxable = Math.max(0, gross - k.preTax - section125 - otherPreTax);
                 const ficaWages = Math.max(0, gross - section125);
                 const stateTaxable = fedTaxable + (state.taxes401k ? k.preTax : 0) + (state.taxesHsa ? hsa : 0);
 
                 const fedWithholding = gross > 0
-                    ? Math.max(0, bracketTax(fedTaxable * n - withholdingStd, rates) - w4Credits) / n + inp.w4Extra
+                    ? Math.max(0, bracketTax(fedTaxable * n - withholdingStd, withholdingRates) - w4Credits) / n + inp.w4Extra
                     : 0;
                 const fica = payFica(ficaWages);
                 const stateWithholding = stateIncomeTax(inp.state, stateTaxable * n, fs, dependents) / n;
                 const localWithholding = stateTaxable * inp.localTaxPct / 100;
                 const prog = payPrograms(gross, ficaWages);
-                const postTax = k.roth + k.afterTax + espp + inp.legalPlan + inp.ltdOffset;
+                const postTax = k.roth + k.afterTax + espp + customPostTax + charityPayroll;
                 const taxes = fedWithholding + fica.ss + fica.medicare + fica.addlMedicare + stateWithholding + localWithholding + sum(prog);
                 const takeHome = gross - k.preTax - section125 - otherPreTax - taxes - postTax;
 
                 paychecks.push({
                     n: ev.index, date: ev.date, label: fmtDate(ev.date), month: ev.date.getMonth(),
                     gross, deferralRegular: k.regular, catchUp: k.catchUp, preTax401k: k.preTax, roth401k: k.roth,
-                    match: k.match, afterTax: k.afterTax, afterTaxWanted: k.afterTaxWanted,
-                    hsa, hsaEmployer, healthFsa, dcfsa, addInsurance: inp.addInsurance, otherPreTax: inp.otherPreTax,
-                    espp, legalPlan: inp.legalPlan, ltdOffset: inp.ltdOffset,
+                    match: k.match, employerContrib: k.employer, afterTax: k.afterTax, afterTaxWanted: k.afterTaxWanted,
+                    hsa, hsaEmployer, healthFsa, dcfsa, healthPremiums: inp.healthPremiums,
+                    customPreTax, customSection125: customSection125 - inp.healthPremiums, customPostTax, charity: charityPayroll,
+                    espp,
                     fedTaxable, ficaWages, stateTaxable,
                     fedWithholding, ss: fica.ss, medicare: fica.medicare, addlMedicare: fica.addlMedicare,
                     stateWithholding, localWithholding, programs: prog, taxes,
                     preTaxTotal: k.preTax + section125 + otherPreTax, postTaxTotal: postTax, takeHome,
-                    ytd: { deferral: ytd.deferral, catchUp: ytd.catchUp, match: ytd.match, afterTax: ytd.afterTax, ssWages: ytd.ssWages, hsa: ytd.hsaEmployee + ytd.hsaEmployer }
+                    ytd: { deferral: ytd.deferral, catchUp: ytd.catchUp, match: ytd.match, employer: ytd.employer, afterTax: ytd.afterTax, ssWages: ytd.ssWages, hsa: ytd.hsaEmployee + ytd.hsaEmployer }
                 });
             } else {
                 const amount = ev.amount;
@@ -357,11 +400,21 @@
                 supplemental.push({
                     kind: ev.kind, label: ev.label, date: ev.date, dateLabel: fmtDate(ev.date), month: ev.date.getMonth(),
                     amount, cash: ev.cash, preTax401k: k.preTax, roth401k: k.roth, deferralRegular: k.regular, catchUp: k.catchUp,
-                    match: k.match, afterTax: k.afterTax, fedTaxable, stateTaxable,
+                    match: k.match, employerContrib: k.employer, afterTax: k.afterTax, fedTaxable, stateTaxable,
                     fedWithholding, ss: fica.ss, medicare: fica.medicare, addlMedicare: fica.addlMedicare,
                     stateWithholding, localWithholding, programs: prog, taxes, net
                 });
             }
+        }
+
+        // ---- Year-end match true-up (plans that cap the match per paycheck) ----
+        let matchTrueUp = 0;
+        let missedMatch = 0;
+        if (inp.matchPct > 0 && inp.matchCapPct > 0) {
+            const entitled = Math.min(ytd.deferral, ytd.comp401k * inp.matchCapPct / 100) * inp.matchPct / 100;
+            const gap = Math.max(0, entitled - ytd.match);
+            if (inp.matchTrueUp) { matchTrueUp = Math.min(gap, room415()); ytd.match += matchTrueUp; }
+            else missedMatch = gap;
         }
 
         // ---- Annual totals ----
@@ -383,17 +436,20 @@
             preTax401k: total('preTax401k'),
             roth401k: total('roth401k'),
             match: ytd.match,
+            matchTrueUp,
+            employerContrib: ytd.employer,
             afterTax: ytd.afterTax,
-            total415: ytd.deferral + ytd.match + ytd.afterTax,
+            total415: ytd.deferral + ytd.match + ytd.employer + ytd.afterTax,
             hsaEmployee: ytd.hsaEmployee,
             hsaEmployer: ytd.hsaEmployer,
             healthFsa: ytd.healthFsa,
             dcfsa: ytd.dcfsa,
             espp: ytd.espp,
-            addInsurance: inp.addInsurance * n,
-            otherPreTax: inp.otherPreTax * n,
-            legalPlan: inp.legalPlan * n,
-            ltdOffset: inp.ltdOffset * n,
+            healthPremiums: inp.healthPremiums * n,
+            customPreTax: customPreTax * n,
+            customSection125: (customSection125 - inp.healthPremiums) * n,
+            customPostTax: customPostTax * n,
+            charityPayroll: charityPayroll * n,
             fedWithholding: total('fedWithholding'),
             fedWithholdingRegular: paychecks.reduce((s, p) => s + p.fedWithholding, 0),
             fedWithholdingSupplemental: supplemental.reduce((s, p) => s + p.fedWithholding, 0),
@@ -407,18 +463,24 @@
             paycheckTakeHome: paychecks.reduce((s, p) => s + p.takeHome, 0),
             supplementalNet: supplemental.reduce((s, p) => s + p.net, 0),
             supplementalCash: supplemental.filter(s => s.cash).reduce((s, p) => s + p.net, 0),
-            rsuNetShares: supplemental.filter(s => s.kind === 'rsu' && !s.cash).reduce((s, p) => s + p.net, 0)
+            rsuNetShares: supplemental.filter(s => s.kind === 'rsu' && !s.cash).reduce((s, p) => s + p.net, 0),
+            otherIncome: inp.otherMonthlyIncome * 12
         };
-        totals.preTaxDeductions = totals.preTax401k + totals.hsaEmployee + totals.healthFsa + totals.dcfsa + totals.addInsurance + totals.otherPreTax;
-        totals.postTaxDeductions = totals.roth401k + totals.afterTax + totals.espp + totals.legalPlan + totals.ltdOffset;
+        totals.preTaxDeductions = totals.preTax401k + totals.hsaEmployee + totals.healthFsa + totals.dcfsa + totals.healthPremiums + totals.customSection125 + totals.customPreTax;
+        totals.postTaxDeductions = totals.roth401k + totals.afterTax + totals.espp + totals.customPostTax + totals.charityPayroll;
+        totals.retirementSaved = totals.deferralRegular + totals.catchUp + totals.match + totals.employerContrib + totals.afterTax + totals.hsaEmployee + totals.hsaEmployer;
         totals.taxesWithheld = totals.fedWithholding + totals.ss + totals.medicare + totals.addlMedicare + totals.stateWithholding + totals.localWithholding + totals.programsTotal;
 
         // ---- What you actually owe (Form 1040 approximation) ----
-        const agi = totals.fedTaxableWages;
+        const spouseWages = fs === 'married_jointly' ? inp.spouseWages : 0;
+        const agi = totals.fedTaxableWages + spouseWages;
         const married = fs === 'married_jointly' || fs === 'married_separately';
         const standard = B.standardDeduction[fs] + (age >= C.ages.senior ? (married ? B.additional65.married : B.additional65.unmarried) : 0);
-        const stateLiability = stateIncomeTax(inp.state, totals.stateTaxableWages, fs, dependents);
-        const localLiability = totals.stateTaxableWages * inp.localTaxPct / 100;
+        const ownStateTax = stateIncomeTax(inp.state, totals.stateTaxableWages, fs, dependents);
+        const stateLiability = stateIncomeTax(inp.state, totals.stateTaxableWages + spouseWages, fs, dependents);
+        const localLiability = (totals.stateTaxableWages + spouseWages) * inp.localTaxPct / 100;
+        // Assume the spouse's own paycheck covers the state/local tax their wages add.
+        const spouseStateWithheld = (stateLiability - ownStateTax) + spouseWages * inp.localTaxPct / 100;
 
         const mfs = fs === 'married_separately';
         let saltCap = mfs ? D.saltCap / 2 : D.saltCap;
@@ -467,7 +529,11 @@
         const actc = Math.min(ctc + odc - nonrefundable, inp.children * CR.refundableChildTaxCredit,
             ctcRule.refundableRate * Math.max(0, agi - ctcRule.refundableEarnedIncomeFloor));
         const incomeTax = ordinaryTax - ctcApplied - odcApplied - actc;
-        const addlMedicareOwed = C.fica.addlMedicareRate * Math.max(0, totals.medicareWages - C.fica.addlMedicareThreshold[fs]);
+        const addlMedicareOwed = C.fica.addlMedicareRate * Math.max(0, totals.medicareWages + spouseWages - C.fica.addlMedicareThreshold[fs]);
+        const spouseAddlWithheld = C.fica.addlMedicareRate * Math.max(0, spouseWages - C.fica.addlMedicareWithholdingThreshold);
+        const spouseFedWithheld = spouseWages > 0
+            ? (inp.spouseWithholdingKnown ? inp.spouseFedWithholding : Math.max(0, bracketTax(spouseWages - withholdingStd, withholdingRates)))
+            : 0;
 
         const liability = {
             agi, standard, itemized, useItemized, saltPaid, saltAllowed, saltCap, itemizedReduction37,
@@ -479,17 +545,28 @@
             state: stateLiability, local: localLiability, programs: totals.programsTotal
         };
         liability.federal = incomeTax + addlMedicareOwed;
-        liability.total = liability.federal + liability.ss + liability.medicare + stateLiability + localLiability + totals.programsTotal;
+        liability.householdTotal = liability.federal + liability.ss + liability.medicare + stateLiability + localLiability + totals.programsTotal;
+        // Your share: remove the tax a spouse's wages add on a joint return, so the rate is measured against your pay
+        const spouseIncomeTax = spouseWages > 0 ? ordinaryTax - bracketTax(Math.max(0, taxableIncome - spouseWages), rates) : 0;
+        const ownAddlMedicare = C.fica.addlMedicareRate * Math.max(0, totals.medicareWages - C.fica.addlMedicareThreshold[fs]);
+        liability.spouseShare = spouseWages > 0
+            ? spouseIncomeTax + (addlMedicareOwed - ownAddlMedicare) + (stateLiability - ownStateTax) + spouseWages * inp.localTaxPct / 100
+            : 0;
+        liability.total = liability.householdTotal - liability.spouseShare;
         liability.effectiveRate = totals.gross > 0 ? liability.total / totals.gross : 0;
 
         // ---- Refund / amount due ----
-        const fedWithheld = totals.fedWithholding + totals.addlMedicare;
+        const fedWithheld = totals.fedWithholding + totals.addlMedicare + spouseFedWithheld + spouseAddlWithheld;
         const federalRefund = fedWithheld - liability.federal;
-        const stateRefund = totals.stateWithholding + totals.localWithholding - stateLiability - localLiability;
+        const stateWithheldAll = totals.stateWithholding + totals.localWithholding + spouseStateWithheld;
+        const stateRefund = stateWithheldAll - stateLiability - localLiability;
         const drivers = [];
         if (inp.w4Extra > 0) drivers.push({ label: 'Extra W-4 withholding (Step 4c)', amount: inp.w4Extra * n });
-        const addlDiff = totals.addlMedicare - addlMedicareOwed;
+        const addlDiff = totals.addlMedicare + spouseAddlWithheld - addlMedicareOwed;
         if (Math.abs(addlDiff) > 1) drivers.push({ label: 'Additional Medicare tax: withheld over $200k vs. your filing threshold', amount: addlDiff });
+        if (spouseWages > 0) {
+            drivers.push({ label: `Spouse's job: ${inp.spouseWithholdingKnown ? 'their withholding' : 'estimated withholding'} vs. the tax their wages add on a joint return`, amount: spouseFedWithheld - spouseIncomeTax });
+        }
         const supTaxable = supplemental.reduce((s, x) => s + x.fedTaxable, 0);
         if (supTaxable > 0) {
             // Tax actually caused by bonus/RSU income (it lands in your top brackets) vs. what was withheld
@@ -504,15 +581,19 @@
         if (senior > 0) drivers.push({ label: 'Senior deduction (not in payroll withholding)', amount: bracketTax(taxableIncome + senior, rates) - ordinaryTax });
         if (nonItemizerCharitable > 0) drivers.push({ label: 'Charitable deduction for non-itemizers', amount: bracketTax(taxableIncome + nonItemizerCharitable, rates) - ordinaryTax });
         const explained = drivers.reduce((s, d) => s + d.amount, 0);
-        if (Math.abs(federalRefund - explained) > 25) drivers.push({ label: 'Paycheck timing (front-loading changes each check\'s withholding)', amount: federalRefund - explained });
+        if (Math.abs(federalRefund - explained) > 25) drivers.push({ label: 'Paycheck timing and other interactions', amount: federalRefund - explained });
 
         const refund = {
             federalWithheld: fedWithheld, federalOwed: liability.federal, federal: federalRefund,
-            stateWithheld: totals.stateWithholding + totals.localWithholding, stateOwed: stateLiability + localLiability, state: stateRefund,
+            spouseWithheld: spouseFedWithheld + spouseAddlWithheld,
+            stateWithheld: stateWithheldAll, stateOwed: stateLiability + localLiability, state: stateRefund,
             drivers,
             suggestedW4ExtraChange: -federalRefund / n
         };
-        if (federalRefund < -1000) warnings.push(`Projected to owe about ${money(-federalRefund)} in federal tax. Add about ${money(-federalRefund / n)} per paycheck on W-4 line 4(c) to avoid a balance due or penalty.`);
+        if (federalRefund < -1000) {
+            warnings.push(`Projected to owe about ${money(-federalRefund)} in federal tax. Add about ${money(-federalRefund / n)} per paycheck on W-4 line 4(c) to avoid a balance due or penalty.`
+                + (spouseWages > 0 && !inp.w4Step2 ? ' With two incomes, checking W-4 Step 2 (multiple jobs) on both W-4s usually fixes most of this.' : ''));
+        }
 
         // ---- Milestones ----
         const firstWhere = pred => { const p = paychecks.find(pred); return p ? { n: p.n, label: p.label, date: p.date } : null; };
@@ -524,7 +605,7 @@
         const milestones = {
             deferralMaxed: firstWhere(p => p.ytd.deferral >= R.deferral - EPS),
             catchUpMaxed: catchUpLimit > 0 ? firstWhere(p => p.ytd.catchUp >= catchUpLimit - EPS) : null,
-            total415Maxed: firstWhere(p => p.ytd.deferral + p.ytd.match + p.ytd.afterTax >= R.total415 - EPS),
+            total415Maxed: firstWhere(p => p.ytd.deferral + p.ytd.match + p.ytd.employer + p.ytd.afterTax >= R.total415 - EPS),
             afterTaxStopped: inp.afterTaxPct > 0 ? firstWhere(p => p.afterTax < p.afterTaxWanted - EPS) : null,
             ssCapped: firstWhere(p => p.ytd.ssWages >= ssWageBase - EPS),
             hsaMaxed: (inp.hsaPerPaycheck > 0 && hsaEmployeeCap > 0) ? firstWhere(p => p.ytd.hsa >= hsaLimit - EPS) : null,
@@ -539,26 +620,29 @@
         if (compLimitHit) notes.push(`401(k) contributions stop once eligible pay reaches the ${money(R.compLimit)} compensation limit.`);
         if (esppCapped) notes.push(`ESPP contributions capped at ${money(esppCap)} (the $25,000 purchase limit at a ${inp.esppDiscountPct}% discount).`);
         if (hsaCapped) notes.push(`HSA payroll contributions stop at ${money(hsaEmployeeCap)} so you plus your employer stay within the ${money(hsaLimit)} limit.`);
+        if (missedMatch > 1) warnings.push(`Your match is capped at ${inp.matchCapPct}% of each paycheck, so maxing out early leaves about ${money(missedMatch)} of match on the table. Spread contributions across the year, or turn on "year-end true-up" if your plan has one.`);
+        if (matchTrueUp > 1) notes.push(`Year-end true-up adds ${money(matchTrueUp)} of match that front-loading would otherwise miss.`);
+        if (inp.otherMonthlyIncome > 0) notes.push(`Cash flow includes ${money(inp.otherMonthlyIncome)}/month of other household income (not taxed here).`);
 
         // ---- Cash flow by month ----
-        const monthly = MONTHS.map((name, i) => ({ name, index: i, paycheckTakeHome: 0, supplementalCash: 0, takeHome: 0, paychecks: 0 }));
+        const monthly = MONTHS.map((name, i) => ({ name, index: i, paycheckTakeHome: 0, supplementalCash: 0, otherIncome: inp.otherMonthlyIncome, takeHome: 0, paychecks: 0 }));
         for (const p of paychecks) { monthly[p.month].paycheckTakeHome += p.takeHome; monthly[p.month].paychecks++; }
         for (const s of supplemental) if (s.cash) monthly[s.month].supplementalCash += s.net;
         let cum = 0, minCum = 0;
         for (const m of monthly) {
-            m.takeHome = m.paycheckTakeHome + m.supplementalCash;
+            m.takeHome = m.paycheckTakeHome + m.supplementalCash + m.otherIncome;
             m.expenses = inp.monthlyExpenses;
             m.cashFlow = m.takeHome - m.expenses;
             cum += m.cashFlow;
             m.cumulative = cum;
             if (cum < minCum) minCum = cum;
         }
-        const annualTakeHome = totals.paycheckTakeHome + totals.supplementalCash;
+        const annualTakeHome = totals.paycheckTakeHome + totals.supplementalCash + totals.otherIncome;
         // Phases are split by paycheck (not by month) so a December max-out still has a real phase 2.
         const endN = milestones.contributionsEnd ? milestones.contributionsEnd.n : n;
         const phase1 = paychecks.slice(0, endN);
         const phase2 = paychecks.slice(endN);
-        const monthlyEquivalent = arr => arr.length ? arr.reduce((s, p) => s + p.takeHome, 0) / arr.length * n / 12 : 0;
+        const monthlyEquivalent = arr => arr.length ? arr.reduce((s, p) => s + p.takeHome, 0) / arr.length * n / 12 + inp.otherMonthlyIncome : 0;
         const cash = {
             annualTakeHome,
             monthlyAverage: annualTakeHome / 12,
@@ -605,6 +689,7 @@
             milestones,
             lostMatch,
             lostDeferral,
+            missedMatch,
             monthly,
             cash,
             summary,
@@ -617,5 +702,5 @@
         return '$' + Math.round(n).toLocaleString('en-US');
     }
 
-    root.BudgetEngine = { MONTHS, RSU_SCHEDULES, DEFAULTS, normalizeInputs, clampYear, yearRange, computePlan, bracketTax, marginalRate, stateIncomeTax, payDates, fmtDate };
+    root.BudgetEngine = { MONTHS, RSU_SCHEDULES, DEFAULTS, DEDUCTION_KINDS, normalizeInputs, clampYear, yearRange, computePlan, bracketTax, marginalRate, stateIncomeTax, payDates, fmtDate };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
