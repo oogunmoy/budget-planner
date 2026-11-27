@@ -65,7 +65,7 @@
         const local = clean(localRaw);
         const remote = remoteRaw ? clean(remoteRaw) : null;
         if (!remote) {
-            return { data: local, localChanged: false, remoteChanged: true, stashed: null };
+            return { data: local, localChanged: false, remoteChanged: true, stashed: null, renamed: [] };
         }
 
         const presets = {}, deleted = {};
@@ -87,10 +87,26 @@
         }
 
         // ---- Saved plans: newest save wins; a later delete beats an older save ----
+        // On a device's first sync, a plan that differs on the two sides keeps the cloud's copy under
+        // its name and this device's copy under "name (device)", so neither is lost.
+        const renamed = [];
+        const keepRemote = {};
+        if (o.firstSync) {
+            for (const name of Object.keys(local.presets)) {
+                const r = remote.presets[name];
+                if (!r || canonical(r.state) === canonical(local.presets[name].state)) continue;
+                const label = `${name} (${o.deviceLabel || 'this device'})`.slice(0, 80);
+                let copy = label, i = 2;
+                while (local.presets[copy] || remote.presets[copy] || presets[copy]) copy = `${label} ${i++}`;
+                presets[copy] = { state: local.presets[name].state, savedAt: now };
+                keepRemote[name] = true;
+                renamed.push({ from: name, to: copy });
+            }
+        }
         const names = new Set([].concat(Object.keys(local.presets), Object.keys(remote.presets), Object.keys(local.deleted), Object.keys(remote.deleted)));
         for (const name of names) {
             if (presets[name]) continue;
-            const a = local.presets[name], b = remote.presets[name];
+            const a = keepRemote[name] ? null : local.presets[name], b = remote.presets[name];
             const pick = a && b ? (time(a.savedAt) >= time(b.savedAt) ? a : b) : (a || b);
             const delAt = [local.deleted[name], remote.deleted[name]].filter(Boolean).sort((x, y) => time(y) - time(x))[0];
             if (pick && (!delAt || time(pick.savedAt) > time(delAt))) presets[name] = pick;
@@ -99,7 +115,7 @@
 
         const data = { current: current || null, presets, deleted };
         const key = canonical(data);
-        return { data, localChanged: key !== canonical(local), remoteChanged: key !== canonical(remote), stashed };
+        return { data, localChanged: key !== canonical(local), remoteChanged: key !== canonical(remote), stashed, renamed };
     }
 
     root.SyncCore = { merge, canonical, clean, validName };

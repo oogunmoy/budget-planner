@@ -17,6 +17,7 @@
     const MSAL_URL = 'https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.30.0/lib/msal-browser.min.js';
     const MSAL_SRI = 'sha384-RGxxfG5yRS8DLU7ZJ8OoLhbV/BsJFHyPuMVHrTLbpj3t5Z15LnviJmaznKY/a7LZ';
     const KEY = { record: 'bb-sync', dirty: 'bb-sync-dirty', currentAt: 'bb-current-at', deleted: 'bb-presets-deleted' };
+    const RECORD_VERSION = 2;
     const CONFLICT = {};
     const appBase = new URL('./', location.href).href;
 
@@ -42,32 +43,45 @@
     const isDirty = () => { try { return localStorage.getItem(KEY.dirty) === '1'; } catch (e) { return false; } };
 
     // ---------- Local snapshot ----------
+    // Plans are what sync; which plan is open stays per device.
     function localSnapshot() {
-        let state = null;
-        try { state = JSON.parse(localStorage.getItem('bb-current') || 'null'); } catch (e) { state = null; }
-        let at = null;
-        try { at = localStorage.getItem(KEY.currentAt); } catch (e) { at = null; }
-        return {
-            current: state && typeof state === 'object' ? { state, updatedAt: at } : null,
-            presets: readPresets(),
-            deleted: readJSON(KEY.deleted, {})
-        };
+        return { current: null, presets: readPresets(), deleted: readJSON(KEY.deleted, {}) };
+    }
+
+    // Older versions synced a single unsaved "current" plan. If the cloud file still has one that
+    // matches none of the plans, keep it as its own plan before the file drops it. Mutates `remote`.
+    function adoptWorkingCopy(remote, local) {
+        const cur = remote && remote.current;
+        if (!remote || typeof remote !== 'object' || !cur || typeof cur !== 'object' || !cur.state || typeof cur.state !== 'object') return '';
+        remote.current = null;
+        const key = SyncCore.canonical(cur.state);
+        const rp = remote.presets && typeof remote.presets === 'object' ? remote.presets : (remote.presets = {});
+        const all = Object.assign({}, local.presets, rp);
+        if (Object.keys(all).some(n => all[n] && all[n].state && SyncCore.canonical(all[n].state) === key)) return '';
+        let name = 'Unsaved changes (from OneDrive)', i = 2;
+        while (all[name]) name = `Unsaved changes (from OneDrive) ${i++}`;
+        rp[name] = { state: cur.state, savedAt: typeof cur.updatedAt === 'string' ? cur.updatedAt : new Date().toISOString() };
+        return name;
     }
 
     // Write the merged result to this browser. Returns true if the on-screen plan changed.
     function applyLocal(data, before) {
         setItem('budget-presets', JSON.stringify(data.presets));
         setItem(KEY.deleted, JSON.stringify(data.deleted));
-        renderPresetList();
-        if (!data.current) return false;
-        const changed = !before.current || SyncCore.canonical(before.current.state) !== SyncCore.canonical(data.current.state);
-        // Stored before the form is filled so autosave sees no new edit (unless the form normalizes it)
-        setItem('bb-current', JSON.stringify(data.current.state));
-        setItem(KEY.currentAt, data.current.updatedAt || new Date().toISOString());
-        // A shared plan someone opened stays on screen; it only becomes their plan once they edit it
-        if (!changed || (typeof isSharedPlanOpen === 'function' && isSharedPlanOpen())) return false;
-        applyFormState(data.current.state);
-        return true;
+        const active = getActivePlan();
+        const now = active ? data.presets[active] : null;
+        const was = active ? before.presets[active] : null;
+        let changed = false;
+        if (!active || !now) {
+            // Nothing open yet (new device) or the open plan was deleted on another device
+            if (Object.keys(data.presets).length) changed = openMostRecentPlan();
+        } else if (!was || SyncCore.canonical(now.state) !== SyncCore.canonical(was.state)) {
+            // The open plan was edited on another device
+            applyPlanState(now.state);
+            changed = true;
+        }
+        renderPlans();
+        return changed;
     }
 
     // ---------- Sign-in (MSAL) ----------
@@ -247,26 +261,31 @@
         const record = readJSON(KEY.record, {});
         const sameAccount = record.homeAccountId === account.homeAccountId;
         const firstSync = !sameAccount || !record.lastSyncAt;
+        // Records from before plans-only sync always re-read the cloud file once
+        const upToDateRecord = sameAccount && record.v === RECORD_VERSION;
         setStatus('syncing');
         try {
             for (let attempt = 0; attempt < 3; attempt++) {
                 const token = await getToken();
                 const meta = await getMeta(token);
-                const remote = meta && (!sameAccount || meta.eTag !== record.eTag) ? await download(meta) : undefined;
+                const remote = meta && (!upToDateRecord || meta.eTag !== record.eTag) ? await download(meta) : undefined;
 
                 // Read this device's data only now, and merge and write it back with no await in between,
                 // so a save or edit made while OneDrive was answering isn't overwritten.
                 if (typeof flushAutosave === 'function') flushAutosave();
                 const seq = dirtySeq;
                 const before = localSnapshot();
+                const adopted = remote !== undefined ? adoptWorkingCopy(remote, before) : '';
                 let result;
                 if (!meta) result = SyncCore.merge(before, null);
-                else if (remote !== undefined) result = SyncCore.merge(before, remote, { firstSync });
+                else if (remote !== undefined) result = SyncCore.merge(before, remote, { firstSync, deviceLabel: typeof deviceLabel === 'function' ? deviceLabel() : 'this device' });
                 // The cloud copy is the one this device last synced, so only local edits need sending
                 else result = { data: SyncCore.clean(before), localChanged: false, remoteChanged: isDirty(), stashed: null };
 
                 if (result.localChanged && applyLocal(result.data, before)) showToast('Updated from OneDrive');
+                if (adopted) showToast(`Found unsaved changes from another device and kept them as the plan "${adopted}".`, 7000);
                 if (result.stashed) showToast(`Synced. The plan that was on this device is saved as "${result.stashed}".`, 6000);
+                if (result.renamed && result.renamed.length) showToast(`Synced. This device's different copy of "${result.renamed[0].from}" is kept as "${result.renamed[0].to}"${result.renamed.length > 1 ? ` (and ${result.renamed.length - 1} more)` : ''}.`, 7000);
 
                 let eTag = meta ? meta.eTag : null;
                 if (result.remoteChanged) {
@@ -276,7 +295,7 @@
                 }
                 // Edits made during the upload keep the dirty flag and go out on the next pass
                 if (dirtySeq === seq) setItem(KEY.dirty, null);
-                setItem(KEY.record, JSON.stringify({ homeAccountId: account.homeAccountId, username: account.username, eTag, lastSyncAt: new Date().toISOString() }));
+                setItem(KEY.record, JSON.stringify({ v: RECORD_VERSION, homeAccountId: account.homeAccountId, username: account.username, eTag, lastSyncAt: new Date().toISOString() }));
                 lastSyncMs = Date.now();
                 setStatus(dirtySeq === seq ? 'synced' : 'pending');
                 return;

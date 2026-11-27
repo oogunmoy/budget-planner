@@ -195,6 +195,17 @@ function initYearDropdown() {
 function onYearChange() {
     const y = parseInt($('taxYear').value);
     if (!y) return;
+    // Years belong to plans: if another plan is for this year, offer to open it instead of re-dating this one
+    const other = typeof findPlanForYear === 'function' ? findPlanForYear(y) : '';
+    if (other) {
+        // Keep this plan's own year while asking, so a pending save can't stamp it with the new one
+        $('taxYear').value = selectedYear;
+        if (confirm(`Open your "${other}" plan for ${y}?\n\nOK opens that plan. Cancel keeps this plan and changes its tax year to ${y}.`)) {
+            openPlan(other);
+            return;
+        }
+        $('taxYear').value = y;
+    }
     selectedYear = y;
     calculate();
 }

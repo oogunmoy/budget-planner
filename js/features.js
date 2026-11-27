@@ -212,28 +212,93 @@ function applyFormState(raw) {
     calculate();
 }
 
-// Keep the current plan between visits (this browser only; OneDrive sync copies it elsewhere).
+// ============================================================
+// Plans — each named plan keeps its own numbers and tax year. Edits save into the plan that's open.
+// (Stored under 'budget-presets' as { name: { state, savedAt } } so older saves and OneDrive sync keep working.)
+// ============================================================
+const RESERVED_PLAN_NAMES = ['__proto__', 'constructor', 'prototype'];
 let autosaveTimer = null;
 let autosaveReady = false;
-// A plan opened from a share link is shown but isn't the saved plan until it's edited
-let sharedPlanOpen = false;
-function isSharedPlanOpen() { return sharedPlanOpen; }
+
+function readPresets() {
+    try { return JSON.parse(localStorage.getItem('budget-presets') || '{}') || {}; } catch (e) { return {}; }
+}
+function writePresets(presets) {
+    try { localStorage.setItem('budget-presets', JSON.stringify(presets)); } catch (e) { /* storage unavailable */ }
+}
+
+// Deleted plan names with when they were deleted, so sync doesn't bring them back
+function readDeletedPresets() {
+    try { return JSON.parse(localStorage.getItem('bb-presets-deleted') || '{}') || {}; } catch (e) { return {}; }
+}
+function markPlanDeleted(name, deleted) {
+    const d = deleted || readDeletedPresets();
+    d[name] = new Date().toISOString();
+    try { localStorage.setItem('bb-presets-deleted', JSON.stringify(d)); } catch (e) { /* storage unavailable */ }
+}
+function unmarkPlanDeleted(name) {
+    const d = readDeletedPresets();
+    if (!d[name]) return;
+    delete d[name];
+    try { localStorage.setItem('bb-presets-deleted', JSON.stringify(d)); } catch (e) { /* storage unavailable */ }
+}
+
+// Which plan this tab has open. Kept in memory per tab (another tab can open a different plan);
+// 'bb-active-plan' only remembers what to open next time.
+let openPlanName = '';
+// What the open plan looked like when it was last loaded or saved here, to tell real edits apart
+let planBaseline = '';
+function getActivePlan() { return openPlanName; }
+function setActivePlan(name) {
+    openPlanName = name || '';
+    try { if (name) localStorage.setItem('bb-active-plan', name); else localStorage.removeItem('bb-active-plan'); } catch (e) { /* storage unavailable */ }
+}
+function storedActivePlan() {
+    try { return localStorage.getItem('bb-active-plan') || ''; } catch (e) { return ''; }
+}
+
+function cleanPlanName(name) {
+    const n = String(name == null ? '' : name).trim().slice(0, 80);
+    return n && !RESERVED_PLAN_NAMES.includes(n) ? n : '';
+}
+function uniquePlanName(base, presets) {
+    let name = base, i = 2;
+    while (Object.prototype.hasOwnProperty.call(presets, name)) name = `${base} ${i++}`;
+    return name;
+}
+function deviceLabel() {
+    const ua = navigator.userAgent || '';
+    return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+        : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'this device';
+}
+const sameState = (a, b) => (window.SyncCore ? SyncCore.canonical(a) === SyncCore.canonical(b) : JSON.stringify(a) === JSON.stringify(b));
+const planYear = p => (p && p.state && p.state.taxYear ? String(p.state.taxYear) : '');
+const newestFirst = presets => Object.keys(presets).sort((a, b) => (Date.parse(presets[b].savedAt || '') || 0) - (Date.parse(presets[a].savedAt || '') || 0));
+
 function scheduleAutosave() {
     if (!autosaveReady) return;
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(writeAutosave, 400);
 }
 
-// Only a real change gets a new timestamp, so sync can tell which device edited last
+// Saves the form into the plan this tab has open. Only a real change gets a new timestamp, so sync can tell which device edited last.
 function writeAutosave() {
     autosaveTimer = null;
     try {
-        const json = JSON.stringify(collectFormState());
-        if (json === localStorage.getItem('bb-current')) return;
+        const state = collectFormState();
+        const json = JSON.stringify(state);
+        if (json === planBaseline) return;
+        const now = new Date().toISOString();
+        const presets = readPresets();
+        if (!cleanPlanName(openPlanName)) setActivePlan(uniquePlanName('My plan', presets));
+        presets[openPlanName] = { state, savedAt: now };
+        writePresets(presets);
+        planBaseline = json;
         localStorage.setItem('bb-current', json);
-        localStorage.setItem('bb-current-at', new Date().toISOString());
+        localStorage.setItem('bb-current-at', now);
+        unmarkPlanDeleted(openPlanName);
     } catch (e) { return; /* storage unavailable */ }
-    sharedPlanOpen = false;
+    renderPlans();
     markSyncDirty();
 }
 
@@ -245,11 +310,113 @@ function markSyncDirty() {
     if (window.BBSync) BBSync.markDirty();
 }
 
-function resetAll() {
-    if (!confirm('Clear every field and start over? Saved presets are kept.')) return;
-    try { localStorage.removeItem('bb-current'); } catch (e) { /* storage unavailable */ }
+// Puts a plan on screen without counting the switch itself as an edit
+function applyPlanState(state) {
+    applyFormState(state);
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+    planBaseline = JSON.stringify(collectFormState());
+    try { localStorage.setItem('bb-current', planBaseline); } catch (e) { /* storage unavailable */ }
+}
+
+// Another tab (or the installed app) changed the plans: follow along unless this tab has unsaved typing
+function onPlansChangedElsewhere(e) {
+    if (e.key !== 'budget-presets' || !autosaveReady) return;
+    const presets = readPresets();
+    if (openPlanName && !presets[openPlanName]) {
+        // Deleted in another tab: keep typing here (the save brings it back), otherwise open another plan
+        if (!autosaveTimer && !openMostRecentPlan()) resetForm();
+    } else if (openPlanName && !autosaveTimer && JSON.stringify(presets[openPlanName].state) !== planBaseline) {
+        applyPlanState(presets[openPlanName].state);
+    }
+    renderPlans();
+}
+
+function openPlan(name, quiet) {
+    const presets = readPresets();
+    if (!presets[name]) return;
+    flushAutosave();
+    setActivePlan(name);
+    applyPlanState(presets[name].state);
+    renderPlans();
+    if (!quiet) showToast(`Opened "${name}"`);
+}
+
+// After the open plan disappears (deleted here or on another device)
+function openMostRecentPlan() {
+    const presets = readPresets();
+    const latest = newestFirst(presets)[0];
+    if (latest) { setActivePlan(latest); applyPlanState(presets[latest].state); return true; }
+    setActivePlan('');
+    return false;
+}
+
+// Another plan for this tax year, so the year picker can offer to open it instead
+function findPlanForYear(year) {
+    const presets = readPresets();
+    const active = getActivePlan();
+    return newestFirst(presets).find(n => n !== active && planYear(presets[n]) === String(year)) || '';
+}
+
+function saveAsNewPlan(rawName) {
+    const name = cleanPlanName(rawName);
+    if (!name) { showToast('Pick a different name'); return false; }
+    flushAutosave();
+    const presets = readPresets();
+    if (presets[name] && name !== getActivePlan() && !confirm(`Replace your plan "${name}" with what's on screen?`)) return false;
+    const state = collectFormState();
+    presets[name] = { state, savedAt: new Date().toISOString() };
+    writePresets(presets);
+    unmarkPlanDeleted(name);
+    setActivePlan(name);
+    planBaseline = JSON.stringify(state);
+    try { localStorage.setItem('bb-current', planBaseline); } catch (e) { /* storage unavailable */ }
+    renderPlans();
+    markSyncDirty();
+    showToast(`Saved as "${name}" — changes now save to it`);
+    return true;
+}
+
+function renamePlan(oldName) {
+    const presets = readPresets();
+    if (!presets[oldName]) return;
+    const next = cleanPlanName(prompt('Rename this plan', oldName));
+    if (!next || next === oldName) return;
+    if (presets[next] && !confirm(`You already have a plan called "${next}". Replace it with "${oldName}"?`)) return;
+    flushAutosave();
+    const active = getActivePlan();
+    const fresh = readPresets();
+    fresh[next] = { state: fresh[oldName].state, savedAt: new Date().toISOString() };
+    delete fresh[oldName];
+    writePresets(fresh);
+    markPlanDeleted(oldName);
+    unmarkPlanDeleted(next);
+    if (active === oldName) setActivePlan(next);
+    else if (active === next) applyPlanState(fresh[next].state);   // the open plan was replaced
+    renderPlans();
+    markSyncDirty();
+    showToast(`Renamed to "${next}"`);
+}
+
+function deletePlan(name) {
+    const presets = readPresets();
+    if (!presets[name]) return;
+    if (!confirm(`Delete "${name}"? It's removed from every device you sync with.`)) return;
+    delete presets[name];
+    writePresets(presets);
+    markPlanDeleted(name);
+    if (getActivePlan() === name) {
+        if (!openMostRecentPlan()) resetForm();
+    }
+    renderPlans();
+    markSyncDirty();
+    showToast(`Deleted "${name}"`);
+}
+
+// Clears every field back to the defaults
+function resetForm() {
     document.querySelectorAll('input, select').forEach(el => {
-        if (el.closest('#whatIfModal') || el.id === 'themeMode' || el.id === 'taxYear' || el.id === 'presetNameInput') return;
+        if (el.closest('#whatIfModal') || ['themeMode', 'taxYear', 'presetNameInput', 'planSelect'].includes(el.id)) return;
         if (el.type === 'checkbox') el.checked = el.defaultChecked;
         else if (el.tagName === 'SELECT') {
             const def = [...el.options].find(o => o.defaultSelected);
@@ -264,80 +431,122 @@ function resetAll() {
     initBudgetItems();
     history.replaceState(null, '', location.pathname + location.search);
     calculate();
-    showView('overview');
-    showToast('Cleared — start with your pay');
 }
 
-// ============================================================
-// Presets
-// ============================================================
-function readPresets() {
-    try { return JSON.parse(localStorage.getItem('budget-presets') || '{}') || {}; } catch (e) { return {}; }
-}
-
-// Deleted plan names with when they were deleted, so sync doesn't bring them back
-function readDeletedPresets() {
-    try { return JSON.parse(localStorage.getItem('bb-presets-deleted') || '{}') || {}; } catch (e) { return {}; }
-}
-
-function savePreset(name) {
-    if (!name || !name.trim()) return;
-    const key = name.trim().slice(0, 80);
-    if (['__proto__', 'constructor', 'prototype'].includes(key)) { showToast('Pick a different name'); return; }
+// "New blank plan": your other plans stay as they are
+function resetAll() {
+    const name = cleanPlanName(prompt('Name for the new blank plan', uniquePlanName('New plan', readPresets())));
+    if (!name) return;
     const presets = readPresets();
-    presets[key] = { state: collectFormState(), savedAt: new Date().toISOString() };
-    localStorage.setItem('budget-presets', JSON.stringify(presets));
-    const deleted = readDeletedPresets();
-    if (deleted[key]) { delete deleted[key]; localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted)); }
-    renderPresetList();
-    markSyncDirty();
+    if (presets[name] && !confirm(`Replace your plan "${name}" with a blank one?`)) return;
+    flushAutosave();
+    setActivePlan(name);
+    resetForm();
+    flushAutosave();
+    // An untouched blank form matches nothing saved yet, so store it explicitly
+    const fresh = readPresets();
+    if (!fresh[name]) {
+        const state = collectFormState();
+        fresh[name] = { state, savedAt: new Date().toISOString() };
+        writePresets(fresh);
+        planBaseline = JSON.stringify(state);
+        markSyncDirty();
+    }
+    unmarkPlanDeleted(name);
+    renderPlans();
+    showView('income');
+    showToast(`New plan "${name}" — start with your pay`);
 }
 
-function loadPreset(name) {
+// First run after plans became documents, or the open plan is gone: decide what to open.
+// Returns the state to show (or null for a brand-new user).
+function initPlans() {
     const presets = readPresets();
-    if (!presets[name]) return;
-    applyFormState(presets[name].state);
-    showToast(`Loaded "${name}"`);
+    const active = storedActivePlan();
+    if (active && presets[active]) { setActivePlan(active); return presets[active].state; }
+    let current = null;
+    try { current = JSON.parse(localStorage.getItem('bb-current') || 'null'); } catch (e) { current = null; }
+    const names = newestFirst(presets);
+    if (current && typeof current === 'object') {
+        const match = names.find(n => sameState(presets[n].state, current));
+        if (match) { setActivePlan(match); return presets[match].state; }
+        // Edits that were never saved to a plan: keep them as their own plan rather than overwrite one
+        const name = uniquePlanName(names.length ? `Unsaved changes (${deviceLabel()})` : 'My plan', presets);
+        presets[name] = { state: current, savedAt: localStorage.getItem('bb-current-at') || new Date().toISOString() };
+        writePresets(presets);
+        setActivePlan(name);
+        markSyncDirty();
+        return current;
+    }
+    if (names.length) { setActivePlan(names[0]); return presets[names[0]].state; }
+    return null;
 }
 
-function deletePreset(name) {
+// Settings list + the top-bar switcher
+function renderPlans() {
     const presets = readPresets();
-    delete presets[name];
-    localStorage.setItem('budget-presets', JSON.stringify(presets));
-    const deleted = readDeletedPresets();
-    deleted[name] = new Date().toISOString();
-    localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted));
-    renderPresetList();
-    markSyncDirty();
-}
+    const active = getActivePlan();
+    const names = Object.keys(presets).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-function renderPresetList() {
+    const sel = document.getElementById('planSelect');
+    if (sel) {
+        const opts = names.map(n => `<option value="${escapeHTML(n)}"${n === active ? ' selected' : ''}>${escapeHTML(n)}</option>`);
+        if (!active || !presets[active]) opts.unshift('<option value="" selected>Unsaved plan</option>');
+        sel.innerHTML = opts.join('') + '<option disabled>──────────</option><option value="__new">＋ New plan from this one…</option><option value="__manage">Manage plans…</option>';
+        sel.title = active ? `Open plan: ${active}` : 'Plans';
+    }
+    const nameEl = document.getElementById('activePlanName');
+    if (nameEl) nameEl.textContent = active && presets[active] ? active : 'Not saved yet';
+
     const listEl = document.getElementById('presetList');
     if (!listEl) return;
-    const presets = readPresets();
-    const names = Object.keys(presets).sort();
     if (!names.length) {
-        listEl.innerHTML = '<div class="preset-empty">No saved plans yet.</div>';
+        listEl.innerHTML = '<div class="preset-empty">No plans yet — your first edit creates "My plan".</div>';
         return;
     }
     // Names go into data attributes (escaped) and are read back on click, never into inline JS
     listEl.innerHTML = names.map(name => {
-        const savedAt = presets[name].savedAt ? new Date(presets[name].savedAt).toLocaleDateString() : '';
-        return `<div class="preset-item">
-            <div><span class="preset-item-name">${escapeHTML(name)}</span><span class="preset-item-date">${escapeHTML(savedAt)}</span></div>
+        const p = presets[name];
+        const savedAt = p.savedAt ? new Date(p.savedAt).toLocaleDateString() : '';
+        const isActive = name === active;
+        return `<div class="preset-item${isActive ? ' active' : ''}">
+            <div class="preset-item-main"><span class="preset-item-name">${escapeHTML(name)}</span>
+                <span class="preset-item-date">${planYear(p) ? escapeHTML(planYear(p)) + ' · ' : ''}${escapeHTML(savedAt)}${isActive ? ' · <strong>open</strong>' : ''}</span></div>
             <div class="preset-item-actions">
-                <button data-action="load" data-name="${escapeHTML(name)}">Load</button>
+                ${isActive ? '' : `<button data-action="open" data-name="${escapeHTML(name)}">Open</button>`}
+                <button data-action="rename" data-name="${escapeHTML(name)}">Rename</button>
                 <button class="preset-delete" data-action="delete" data-name="${escapeHTML(name)}">Delete</button>
             </div>
         </div>`;
     }).join('');
 }
+// Older name, still used by sync
+const renderPresetList = renderPlans;
 
 function onPresetListClick(event) {
     const btn = event.target.closest('button[data-action]');
     if (!btn) return;
-    if (btn.dataset.action === 'load') loadPreset(btn.dataset.name);
-    else if (btn.dataset.action === 'delete') deletePreset(btn.dataset.name);
+    const name = btn.dataset.name;
+    if (btn.dataset.action === 'open') openPlan(name);
+    else if (btn.dataset.action === 'rename') renamePlan(name);
+    else if (btn.dataset.action === 'delete') deletePlan(name);
+}
+
+function onPlanSelect(sel) {
+    const value = sel.value;
+    const active = getActivePlan();
+    if (value === '__new') {
+        const base = active ? `${active} copy` : 'My plan';
+        const name = cleanPlanName(prompt('Name the new plan (it starts as a copy of this one)', uniquePlanName(base, readPresets())));
+        if (name) saveAsNewPlan(name);
+    } else if (value === '__manage') {
+        showView('settings');
+        const panel = document.getElementById('plansPanel');
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (value && value !== active) {
+        openPlan(value);
+    }
+    renderPlans();
 }
 
 function savePresetFromUI() {
@@ -348,9 +557,7 @@ function savePresetFromUI() {
         setTimeout(() => input.classList.remove('input-error'), 1000);
         return;
     }
-    savePreset(input.value);
-    showToast(`Saved "${input.value.trim()}"`);
-    input.value = '';
+    if (saveAsNewPlan(input.value)) input.value = '';
 }
 
 // ============================================================
@@ -374,11 +581,17 @@ function loadFromURL() {
         if (/(^|&)(code|error)=/.test(hash) && /(^|&)state=/.test(hash)) return false;
         const state = JSON.parse(decodeURIComponent(escape(atob(hash))));
         if (state && (state.annualSalary !== undefined || state.hourlyRate !== undefined)) {
-            applyFormState(state);
-            try { sharedPlanOpen = localStorage.getItem('bb-current') !== JSON.stringify(collectFormState()); } catch (e) { sharedPlanOpen = true; }
-            // Drop the hash so later edits (autosaved) win on reload
+            // A shared plan opens as its own plan, so it never overwrites one of yours
+            const presets = readPresets();
+            const name = uniquePlanName('Shared plan', presets);
+            presets[name] = { state, savedAt: new Date().toISOString() };
+            writePresets(presets);
+            unmarkPlanDeleted(name);
+            setActivePlan(name);
+            applyPlanState(state);
+            markSyncDirty();
             history.replaceState(null, '', location.pathname + location.search);
-            showToast('Loaded a shared plan');
+            showToast(`Opened a shared plan as "${name}" — delete it in Settings if you don't need it`, 5000);
             return true;
         }
     } catch (e) {
@@ -412,7 +625,8 @@ function fallbackCopyToClipboard(text) {
 // Backup file (current plan + saved plans) — survives a cleared browser or a new device
 // ============================================================
 function downloadBackup() {
-    const data = { app: 'budget-builder', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), current: collectFormState(), presets: readPresets() };
+    flushAutosave();
+    const data = { app: 'budget-builder', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), current: collectFormState(), activePlan: getActivePlan(), presets: readPresets() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -431,33 +645,46 @@ function restoreBackup(input) {
     if (file.size > 5 * 1024 * 1024) { showToast("That file is too big to be a Budget Builder backup"); done(); return; }
     file.text().then(text => {
         const data = JSON.parse(text);
-        if (!data || data.app !== 'budget-builder' || !data.current || typeof data.current !== 'object') throw new Error('not a backup');
-        // A copy of the OneDrive sync file works too: its current plan sits under .state
-        const current = data.kind === 'sync' ? data.current.state : data.current;
-        if (!current || typeof current !== 'object') throw new Error('not a backup');
-        if (!confirm('Replace the plan on screen with this backup? Saved plans with the same names are replaced too.')) return;
+        if (!data || data.app !== 'budget-builder' || typeof data !== 'object') throw new Error('not a backup');
+        // A copy of the OneDrive sync file works too: its current plan (if any) sits under .state
+        const current = data.current && typeof data.current === 'object' ? (data.kind === 'sync' ? data.current.state : data.current) : null;
+        const hasPlans = data.presets && typeof data.presets === 'object' && Object.keys(data.presets).length > 0;
+        if (!hasPlans && (!current || typeof current !== 'object')) throw new Error('not a backup');
+        if (!confirm('Add the plans from this backup? Plans with the same names are replaced.')) return;
+        flushAutosave();
         const presets = readPresets();
         const deleted = readDeletedPresets();
         // Restored plans count as saved now, so sync treats them as the newest copies
         const now = new Date().toISOString();
-        let restored = 0;
-        if (data.presets && typeof data.presets === 'object') {
+        const restoredNames = [];
+        if (hasPlans) {
             for (const [name, p] of Object.entries(data.presets)) {
-                const key = String(name).trim().slice(0, 80);
-                if (!key || ['__proto__', 'constructor', 'prototype'].includes(key) || !p || typeof p.state !== 'object') continue;
+                const key = cleanPlanName(name);
+                if (!key || !p || !p.state || typeof p.state !== 'object') continue;
                 presets[key] = { state: p.state, savedAt: now };
                 delete deleted[key];
-                restored++;
+                restoredNames.push(key);
             }
         }
-        try {
-            localStorage.setItem('budget-presets', JSON.stringify(presets));
-            localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted));
-        } catch (e) { /* storage unavailable */ }
-        renderPresetList();
-        applyFormState(current);
+        // Open the plan that was open when the backup was made; otherwise keep its on-screen plan as its own plan
+        let open = typeof data.activePlan === 'string' && restoredNames.includes(data.activePlan) ? data.activePlan : '';
+        if (!open && current) {
+            open = restoredNames.find(n => sameState(presets[n].state, current)) || '';
+            if (!open) {
+                open = uniquePlanName('Restored plan', presets);
+                presets[open] = { state: current, savedAt: now };
+                delete deleted[open];
+                restoredNames.push(open);
+            }
+        }
+        if (!open) open = restoredNames[0];
+        writePresets(presets);
+        try { localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted)); } catch (e) { /* storage unavailable */ }
+        setActivePlan(open);
+        applyPlanState(presets[open].state);
+        renderPlans();
         markSyncDirty();
-        showToast(`Restored your plan${restored ? ` and ${restored} saved plan${restored === 1 ? '' : 's'}` : ''}`);
+        showToast(`Restored ${restoredNames.length} plan${restoredNames.length === 1 ? '' : 's'} — "${open}" is open`);
     }).catch(() => showToast("That file isn't a Budget Builder backup")).finally(done);
 }
 
@@ -605,15 +832,12 @@ function init() {
     initBudgetItems();
     calculate();
 
-    let restored = loadFromURL();
-    if (!restored) {
-        try {
-            const saved = JSON.parse(localStorage.getItem('bb-current') || 'null');
-            if (saved) { applyFormState(saved); restored = true; }
-        } catch (e) { /* ignore a corrupt autosave */ }
-    }
+    // Migrate first, so a share link can't overwrite an unsaved working copy
+    const state = initPlans();
+    if (!loadFromURL() && state) applyPlanState(state);
     autosaveReady = true;
-    renderPresetList();
+    renderPlans();
+    window.addEventListener('storage', onPlansChangedElsewhere);
 
     let view = 'overview';
     try { view = localStorage.getItem('bb-view') || 'overview'; } catch (e) { /* storage unavailable */ }

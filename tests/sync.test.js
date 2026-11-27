@@ -53,6 +53,18 @@
         eq(S.merge(local, { current: { state: plan(50), updatedAt: T(1) }, presets: {}, deleted: {} }, { firstSync: true }).stashed, null, 'nothing to stash when they match');
     });
 
+    test('sync: first sync keeps both copies of a plan that differs on the two sides', () => {
+        const local = { current: null, presets: { '2027 plan': { state: plan(10), savedAt: T(9) }, Mine: { state: plan(1), savedAt: T(9) } }, deleted: {} };
+        const remote = { current: null, presets: { '2027 plan': { state: plan(20), savedAt: T(1) } }, deleted: {} };
+        const r = S.merge(local, remote, { firstSync: true, deviceLabel: 'iPhone', now: T(10) });
+        eq(r.data.presets['2027 plan'].state.annualSalary, '20', "the cloud's copy keeps the name");
+        eq(r.data.presets['2027 plan (iPhone)'].state.annualSalary, '10', "this device's copy is kept beside it");
+        ok(r.data.presets.Mine, 'plans only on this device are kept');
+        eq(r.renamed.length, 1);
+        const later = S.merge(local, remote, { firstSync: false });
+        eq(later.data.presets['2027 plan'].state.annualSalary, '10', 'after the first sync, the newer save wins');
+    });
+
     test('sync: nothing changes when both sides already match; junk is ignored', () => {
         const snap = { current: { state: plan(100), updatedAt: T(1) }, presets: { A: { state: plan(1), savedAt: T(1) } }, deleted: { B: T(1) } };
         const r = S.merge(snap, JSON.parse(JSON.stringify(snap)));
