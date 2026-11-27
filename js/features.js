@@ -74,6 +74,7 @@ function validateAllInputs() {
         ['w4Extra', 0, 50000, 'W-4 extra'], ['age', 14, 110, 'Age'], ['children', 0, 20, 'Children'], ['otherDependents', 0, 20, 'Dependents'],
         ['localTax', 0, 10, 'Local tax %'], ['spouseWages', 0, 10000000, 'Spouse wages'], ['spouseWithholding', 0, 5000000, 'Spouse withholding'],
         ['otherMonthlyIncome', 0, 1000000, 'Other income'], ['otherTaxableIncome', 0, 50000000, 'Other taxable income'],
+        ['raiseSalary', 0, 10000000, 'New pay'], ['targetRefund', 0, 1000000, 'Target refund'], ['priorYearTax', 0, 50000000, "Last year's tax"], ['priorYearAgi', 0, 100000000, "Last year's AGI"],
         ['itemSalt', 0, 10000000, 'Taxes'], ['itemMortgage', 0, 10000000, 'Mortgage interest'],
         ['itemCharitable', 0, 10000000, 'Charitable gifts'], ['itemOther', 0, 10000000, 'Other itemized']
     ];
@@ -114,7 +115,10 @@ function collectFormState() {
 // and move employer-specific deduction fields into "Other deductions".
 function migrateLegacyState(state) {
     // Fields added after v2: older saves get explicit defaults rather than keeping what's on screen
-    state = Object.assign({ otherTaxableIncome: '', paidLeaveEmployerPaid: false }, state);
+    state = Object.assign({
+        otherTaxableIncome: '', paidLeaveEmployerPaid: false,
+        hasRaise: false, raiseSalary: '', raiseMonth: '9', esppBonus: false, targetRefund: '', priorYearTax: '', priorYearAgi: ''
+    }, state);
     if (state.v >= 2) return state;
     const n = v => parseCurrency(v);
     // Fields added in v2 get explicit defaults so the current form's values don't leak into the loaded plan
@@ -185,7 +189,7 @@ function applyFormState(raw) {
         state.customDeductions.forEach(d => addDeduction(String(d.name || ''), String(d.amount || ''), String(d.kind || 'pretax')));
     }
 
-    if (Array.isArray(state.debts) && state.debts.length > 0) {
+    if (Array.isArray(state.debts)) {
         const debtListEl = document.getElementById('debtList');
         debtListEl.innerHTML = '';
         debtCounter = 0;
@@ -446,11 +450,13 @@ function closeWhatIf() {
 function computeScenarioResults(salary, contrib401kPct, afterTax401kPct, filingStatus, stateCode, hsaPP, esppPct) {
     // "Employer pays paid leave" describes the current job's state program, not a different state's
     const sameState = stateCode === document.getElementById('state').value;
-    const plan = BudgetEngine.computePlan(readInputs({
+    // A different salary in scenario B is treated as the pay for the whole year
+    const keepRaise = Math.abs(salary - annualPay()) < 0.5;
+    const plan = BudgetEngine.computePlan(readInputs(Object.assign({
         salary, deferralPct: contrib401kPct, afterTaxPct: afterTax401kPct, filingStatus, state: stateCode,
         hsaPerPaycheck: hsaPP, esppPct,
         paidLeaveEmployerPaid: sameState && document.getElementById('paidLeaveEmployerPaid').checked
-    }));
+    }, keepRaise ? {} : { raiseSalary: 0, raiseMonth: 0 })));
     const T = plan.totals;
     return {
         annualTakeHome: plan.cash.annualTakeHome,

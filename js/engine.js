@@ -23,6 +23,9 @@
     const DEFAULTS = {
         year: new Date().getFullYear(),
         salary: 0,
+        // Optional mid-year change: new annual salary from the 1st of raiseMonth (1–12).
+        raiseSalary: 0,
+        raiseMonth: 0,
         payFrequency: 24,
         filingStatus: 'single',
         state: 'TX',
@@ -36,6 +39,7 @@
         afterTaxPct: 0,
         esppPct: 0,
         esppDiscountPct: 15,
+        esppBonus: false,
         hsaPerPaycheck: 0,
         hsaEmployerAnnual: 0,
         hsaCoverage: 'self',
@@ -46,6 +50,10 @@
         w4Extra: 0,
         w4ClaimDependents: true,
         w4Step2: false,
+        // Withholding check: the refund you're aiming for, and last year's total tax (Form 1040 line 24) and AGI (line 11)
+        targetRefund: 0,
+        priorYearTax: 0,
+        priorYearAgi: 0,
         bonusAnnual: 0,
         bonusMonth: 9,
         bonus401k: true,
@@ -125,6 +133,8 @@
         out.otherDependents = Math.round(out.otherDependents);
         out.age = Math.round(out.age);
         out.esppDiscountPct = Math.min(50, out.esppDiscountPct);
+        out.raiseMonth = Math.min(12, Math.round(out.raiseMonth));
+        if (!(out.raiseSalary > 0) || out.raiseMonth < 1) { out.raiseSalary = 0; out.raiseMonth = 0; }
         if (out.filingStatus !== 'married_jointly') { out.spouseWages = 0; out.spouseFedWithholding = 0; }
         return out;
     }
@@ -197,12 +207,18 @@
         const warnings = [];
         const notes = [];
 
+        // ---- Salary, including an optional mid-year raise ----
+        const dates = payDates(inp.year, n);
+        const raiseFrom = inp.raiseMonth > 0 ? new Date(inp.year, inp.raiseMonth - 1, 1) : null;
+        const salaryOn = d => (raiseFrom && d >= raiseFrom ? inp.raiseSalary : inp.salary);
+        const annualSalary = dates.reduce((s, d) => s + salaryOn(d) / n, 0);
+
         // ---- Limits that depend on the person ----
         let catchUpLimit = 0;
         if (age >= C.ages.catchUp) {
             catchUpLimit = (age >= C.ages.superCatchUpFrom && age <= C.ages.superCatchUpTo && R.catchUp60to63) ? R.catchUp60to63 : R.catchUp50;
         }
-        const estFicaWages = inp.salary + inp.bonusAnnual + inp.rsuAnnual;
+        const estFicaWages = annualSalary + inp.bonusAnnual + inp.rsuAnnual;
         const rothCatchUpRequired = catchUpLimit > 0 && !!R.rothCatchUpWageThreshold && (
             inp.priorYearHighEarner === 'yes' ||
             (inp.priorYearHighEarner === 'auto' && estFicaWages > R.rothCatchUpWageThreshold));
@@ -234,7 +250,6 @@
         }
 
         // ---- Timeline of pay events ----
-        const dates = payDates(inp.year, n);
         const julyIdx = dates.findIndex(d => d.getMonth() >= 6);
         const events = dates.map((d, i) => ({ kind: 'regular', date: d, index: i + 1, rank: 0 }));
         if (inp.bonusAnnual > 0) {
@@ -263,12 +278,13 @@
         let lostDeferral = 0;
         let compLimitHit = false;
         let esppCapped = false;
+        let esppStop = null;
         let hsaCapped = false;
 
         // Rough annual regular state wages, used to price state tax on bonuses/RSUs.
         const estPreTaxDeferral = inp.deferralType === 'roth' ? 0
-            : Math.min(inp.salary * inp.deferralPct / 100, R.deferral + (rothCatchUpRequired ? 0 : catchUpLimit));
-        const stateBaseline = Math.max(0, inp.salary
+            : Math.min(annualSalary * inp.deferralPct / 100, R.deferral + (rothCatchUpRequired ? 0 : catchUpLimit));
+        const stateBaseline = Math.max(0, annualSalary
             - (state.taxes401k ? 0 : estPreTaxDeferral)
             - (state.taxesHsa ? 0 : Math.min(inp.hsaPerPaycheck * n, hsaEmployeeCap))
             - Math.min(inp.healthFsaPerPaycheck * n, F.health) - dcfsaAnnual
@@ -337,7 +353,7 @@
 
         for (const ev of events) {
             if (ev.kind === 'regular') {
-                const gross = inp.salary / n;
+                const gross = salaryOn(ev.date) / n;
                 const k = gross > 0 ? contribute401k(gross) : zero401k;
                 const hsaEmployer = (ev.index === 1 || ev.index === julyIdx + 1) ? hsaEmployerAnnual / 2 : 0;
                 ytd.hsaEmployer += hsaEmployer;
@@ -350,7 +366,7 @@
                 ytd.dcfsa += dcfsa;
                 const esppWanted = gross * inp.esppPct / 100;
                 const espp = Math.min(esppWanted, Math.max(0, esppCap - ytd.espp));
-                if (espp < esppWanted - EPS) esppCapped = true;
+                if (espp < esppWanted - EPS) { esppCapped = true; if (!esppStop) esppStop = ev.date; }
                 ytd.espp += espp;
                 const otherPreTax = customPreTax;
                 const section125 = hsa + healthFsa + dcfsa + customSection125;
@@ -399,11 +415,18 @@
                 const localWithholding = stateTaxable * inp.localTaxPct / 100;
                 const prog = payPrograms(amount, amount);
                 const taxes = fedWithholding + fica.ss + fica.medicare + fica.addlMedicare + stateWithholding + localWithholding + sum(prog);
-                const net = amount - k.preTax - k.roth - k.afterTax - taxes;
+                let espp = 0;
+                if (ev.kind === 'bonus' && inp.esppBonus && inp.esppPct > 0) {
+                    const esppWanted = amount * inp.esppPct / 100;
+                    espp = Math.min(esppWanted, Math.max(0, esppCap - ytd.espp));
+                    if (espp < esppWanted - EPS) { esppCapped = true; if (!esppStop) esppStop = ev.date; }
+                    ytd.espp += espp;
+                }
+                const net = amount - k.preTax - k.roth - k.afterTax - espp - taxes;
                 supplemental.push({
                     kind: ev.kind, label: ev.label, date: ev.date, dateLabel: fmtDate(ev.date), month: ev.date.getMonth(),
                     amount, cash: ev.cash, preTax401k: k.preTax, roth401k: k.roth, deferralRegular: k.regular, catchUp: k.catchUp,
-                    match: k.match, employerContrib: k.employer, afterTax: k.afterTax, fedTaxable, stateTaxable,
+                    match: k.match, employerContrib: k.employer, afterTax: k.afterTax, espp, fedTaxable, stateTaxable,
                     fedWithholding, ss: fica.ss, medicare: fica.medicare, addlMedicare: fica.addlMedicare,
                     stateWithholding, localWithholding, programs: prog, taxes, net
                 });
@@ -426,10 +449,10 @@
         const programTotals = {};
         for (const p of programs) programTotals[p.id] = all.reduce((s, x) => s + (x.programs[p.id] || 0), 0);
         const totals = {
-            salary: inp.salary,
+            salary: annualSalary,
             bonus: inp.bonusAnnual,
             rsu: inp.rsuAnnual,
-            gross: inp.salary + inp.bonusAnnual + inp.rsuAnnual,
+            gross: annualSalary + inp.bonusAnnual + inp.rsuAnnual,
             fedTaxableWages: total('fedTaxable'),
             stateTaxableWages: total('stateTaxable'),
             medicareWages: ytd.medWages,
@@ -594,12 +617,38 @@
         const explained = drivers.reduce((s, d) => s + d.amount, 0);
         if (Math.abs(federalRefund - explained) > 25) drivers.push({ label: 'Paycheck timing and other interactions', amount: federalRefund - explained });
 
+        // ---- Withholding check: what to put on W-4 line 4(c), and the underpayment-penalty safe harbor ----
+        // Line 4(c) is added to every regular paycheck, so each $1 per check moves withholding by $n.
+        // 110% applies when LAST year's AGI was over $150k; without it, assume 110% so the check can't pass wrongly.
+        const priorHighAgi = mfs ? C.safeHarbor.highIncomeAgi / 2 : C.safeHarbor.highIncomeAgi;
+        const priorFactor = inp.priorYearAgi > 0 && inp.priorYearAgi <= priorHighAgi ? 1 : C.safeHarbor.highIncomeRate;
+        const currentYearTarget = C.safeHarbor.currentYearRate * liability.federal;
+        const priorYearTarget = inp.priorYearTax > 0 ? inp.priorYearTax * priorFactor : null;
+        const shRequired = priorYearTarget !== null ? Math.min(currentYearTarget, priorYearTarget) : currentYearTarget;
+        const extraFor = targetRefund => Math.max(0, inp.w4Extra + (targetRefund - federalRefund) / n);
+        // Smallest extra withholding (in total) that is penalty-free: cover the safe harbor, or owe under $1,000
+        const penaltyFreeIncrease = Math.min(shRequired - fedWithheld, -(C.safeHarbor.smallBalance - 1) - federalRefund);
+        const w4 = {
+            targetRefund: inp.targetRefund,
+            recommendedExtra: extraFor(inp.targetRefund),
+            refundAtZeroExtra: federalRefund - inp.w4Extra * n,
+            safeHarbor: {
+                required: shRequired,
+                basis: priorYearTarget !== null && priorYearTarget < currentYearTarget ? 'prior' : 'current',
+                currentYearTarget, priorYearTarget, priorFactor, priorAgiKnown: inp.priorYearAgi > 0,
+                met: penaltyFreeIncrease <= 0.5,
+                penaltyFreeIncrease,
+                minimumExtra: Math.max(0, inp.w4Extra + penaltyFreeIncrease / n)
+            }
+        };
+
         const refund = {
             federalWithheld: fedWithheld, federalOwed: liability.federal, federal: federalRefund,
             spouseWithheld: spouseFedWithheld + spouseAddlWithheld,
             stateWithheld: stateWithheldAll, stateOwed: stateLiability + localLiability, state: stateRefund,
             drivers,
-            suggestedW4ExtraChange: -federalRefund / n
+            suggestedW4ExtraChange: -federalRefund / n,
+            w4
         };
         if (federalRefund < -1000) {
             warnings.push(`Projected to owe about ${money(-federalRefund)} in federal tax. Add about ${money(-federalRefund / n)} per paycheck on W-4 line 4(c) to avoid a balance due or penalty.`
@@ -629,7 +678,11 @@
             warnings.push(`After-tax 401(k) contributions fill the ${money(R.total415)} 415(c) limit too early, crowding out about ${parts.join(' and ')}. Lower the after-tax % so deferrals and match fit first.`);
         }
         if (compLimitHit) notes.push(`401(k) contributions stop once eligible pay reaches the ${money(R.compLimit)} compensation limit.`);
-        if (esppCapped) notes.push(`ESPP contributions capped at ${money(esppCap)} (the $25,000 purchase limit at a ${inp.esppDiscountPct}% discount).`);
+        if (raiseFrom) {
+            const after = dates.filter(d => d >= raiseFrom).length;
+            notes.push(`Salary changes from ${money(inp.salary)} to ${money(inp.raiseSalary)} on ${MONTHS[inp.raiseMonth - 1]} 1 (${after} of ${n} paychecks at the new rate) — ${money(annualSalary)} for the year.`);
+        }
+        if (esppCapped) notes.push(`ESPP reaches ${money(esppCap)} (the $25,000 purchase limit at a ${inp.esppDiscountPct}% discount) and stops with the ${fmtDate(esppStop)} paycheck; take-home goes up after that.`);
         if (hsaCapped) notes.push(`HSA payroll contributions stop at ${money(hsaEmployeeCap)} so you plus your employer stay within the ${money(hsaLimit)} limit.`);
         if (missedMatch > 1) warnings.push(`Your match is capped at ${inp.matchCapPct}% of each paycheck, so maxing out early leaves about ${money(missedMatch)} of match on the table. Spread contributions across the year, or turn on "year-end true-up" if your plan has one.`);
         if (matchTrueUp > 1) notes.push(`Year-end true-up adds ${money(matchTrueUp)} of match that front-loading would otherwise miss.`);

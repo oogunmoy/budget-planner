@@ -183,6 +183,44 @@
     });
 
     // ---------- Withholding vs. liability ----------
+    test('mid-year raise applies from the 1st of the month', () => {
+        const p = plan({ salary: 100000, raiseSalary: 120000, raiseMonth: 9 });
+        close(p.totals.salary, 100000 * 16 / 24 + 120000 * 8 / 24, 0.01, 'year salary');
+        close(p.paychecks.find(c => c.label === 'Aug 31').gross, 100000 / 24, 0.01, 'before');
+        close(p.paychecks.find(c => c.label === 'Sep 15').gross, 5000, 0.01, 'after');
+        ok(p.notes.some(t => /Salary changes/.test(t)), 'note');
+        close(plan({ salary: 100000, raiseSalary: 120000, raiseMonth: 0 }).totals.salary, 100000, 0.01, 'no month = no raise');
+    });
+
+    test('ESPP from the bonus, and it stops at the purchase limit', () => {
+        const p = plan({ salary: 100000, esppPct: 10, esppDiscountPct: 10, bonusAnnual: 20000, esppBonus: true });
+        const b = p.supplemental.find(s => s.kind === 'bonus');
+        close(b.espp, 2000, 0.01, 'bonus ESPP');
+        close(p.totals.espp, 10000 + 2000, 0.01, 'year ESPP');
+        eq(plan({ salary: 100000, esppPct: 10, bonusAnnual: 20000 }).supplemental[0].espp, 0, 'off by default');
+        const q = plan({ salary: 300000, esppPct: 15, esppDiscountPct: 15 });
+        close(q.totals.espp, 21250, 0.01, 'capped');
+        eq(q.paychecks[23].espp, 0, 'stopped by December');
+        ok(q.notes.some(t => /stops with the/.test(t)), 'note says when');
+    });
+
+    test('withholding check: line 4(c) for a target refund and the penalty safe harbor', () => {
+        const p = plan({ salary: 150000, w4Extra: 100, targetRefund: 600 });
+        close(p.refund.federal, 2400, 1);
+        close(p.refund.w4.recommendedExtra, 100 + (600 - 2400) / 24, 0.05, 'recommended');
+        ok(p.refund.w4.safeHarbor.met, 'over-withheld is safe');
+        const short = plan({ salary: 150000, otherTaxableIncome: 60000 });
+        ok(!short.refund.w4.safeHarbor.met, 'big untaxed income misses the safe harbor');
+        const fixed = plan({ salary: 150000, otherTaxableIncome: 60000, w4Extra: short.refund.w4.safeHarbor.minimumExtra + 0.01 });
+        ok(fixed.refund.w4.safeHarbor.met, 'minimum extra meets it');
+        const prior = plan({ salary: 150000, otherTaxableIncome: 60000, priorYearTax: 10000 });
+        eq(prior.refund.w4.safeHarbor.basis, 'prior', 'a small prior-year tax is the lower bar');
+        close(prior.refund.w4.safeHarbor.required, 11000, 0.01, '110% when last year\'s AGI is unknown');
+        ok(prior.refund.w4.safeHarbor.met, 'prior-year rule met');
+        close(plan({ salary: 150000, otherTaxableIncome: 60000, priorYearTax: 10000, priorYearAgi: 140000 }).refund.w4.safeHarbor.required, 10000, 0.01, '100% when last year\'s AGI was $150k or less');
+        close(plan({ salary: 100000, priorYearTax: 10000, priorYearAgi: 160000 }).refund.w4.safeHarbor.priorFactor, 1.1, 0.001, '110% follows last year\'s AGI, not this year\'s');
+    });
+
     test('steady salary: withholding matches liability (no phantom refund)', () => {
         close(plan({ salary: 120000, deferralPct: 6 }).refund.federal, 0, 1);
         close(plan({ salary: 200000, deferralPct: 30 }).refund.federal, 0, 1);

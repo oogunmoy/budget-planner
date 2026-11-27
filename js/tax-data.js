@@ -150,6 +150,9 @@
         salt: { floor: 10000, phaseDownRate: 0.30 },
         seniorDeduction: { age: 65, phaseOutStart: { married_jointly: 150000, other: 75000 }, phaseOutRate: 0.06 },
         esppAnnualLimit: 25000,
+        // IRC 6654 / Form 2210: no underpayment penalty if withholding covers 90% of this year's tax,
+        // or 100% of last year's (110% when AGI is over $150k, $75k married filing separately), or you owe under $1,000.
+        safeHarbor: { currentYearRate: 0.9, highIncomeAgi: 150000, highIncomeRate: 1.1, smallBalance: 1000 },
         ages: { catchUp: 50, superCatchUpFrom: 60, superCatchUpTo: 63, hsaCatchUp: 55, senior: 65 }
     };
 

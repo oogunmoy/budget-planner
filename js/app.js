@@ -6,6 +6,7 @@
 
 const FORM_FIELDS = [
     'annualSalary', 'payType', 'hourlyRate', 'hoursPerWeek', 'filingStatus', 'state', 'payFrequency', 'w4Extra',
+    'raiseSalary', 'raiseMonth', 'targetRefund', 'priorYearTax', 'priorYearAgi',
     'bonusAnnual', 'bonusMonth', 'rsuAnnual', 'rsuSchedule',
     'contrib401k', 'deferralType', 'employerMatch', 'matchCapPct', 'employerContrib', 'afterTax401k', 'espp', 'esppDiscount',
     'hsaPerPaycheck', 'hsaEmployer', 'hsaCoverage', 'healthFsa', 'dcfsa', 'healthPremiums',
@@ -13,7 +14,7 @@ const FORM_FIELDS = [
     'itemSalt', 'itemMortgage', 'itemCharitable', 'itemOther', 'taxYear'
 ];
 const FEATURE_FIELDS = ['hasBonus', 'hasRsu', 'has401k', 'hasHealth', 'hasHsa', 'hasFsa', 'hasEspp', 'hasCustom'];
-const CHECKBOX_FIELDS = ['bonus401k', 'rsuAsCash', 'w4Dependents', 'w4Step2', 'waCaresExempt', 'paidLeaveEmployerPaid', 'matchTrueUp', 'givingDeductible'].concat(FEATURE_FIELDS);
+const CHECKBOX_FIELDS = ['bonus401k', 'rsuAsCash', 'w4Dependents', 'w4Step2', 'waCaresExempt', 'paidLeaveEmployerPaid', 'matchTrueUp', 'givingDeductible', 'hasRaise', 'esppBonus'].concat(FEATURE_FIELDS);
 const BUDGET_CATEGORIES = ['bills', 'spending', 'savings', 'giving'];
 const VIEWS = ['overview', 'income', 'benefits', 'budget', 'debt', 'taxes', 'cashflow', 'settings'];
 
@@ -321,6 +322,8 @@ function readInputs(overrides) {
     const inputs = {
         year: selectedYear,
         salary: annualPay(),
+        raiseSalary: isOn('hasRaise') ? curVal('raiseSalary') : 0,
+        raiseMonth: isOn('hasRaise') ? parseInt($('raiseMonth').value) || 0 : 0,
         payFrequency: n,
         filingStatus: $('filingStatus').value,
         state: $('state').value,
@@ -334,6 +337,7 @@ function readInputs(overrides) {
         afterTaxPct: has401k ? numVal('afterTax401k') : 0,
         esppPct: isOn('hasEspp') ? numVal('espp') : 0,
         esppDiscountPct: $('esppDiscount').value === '' ? 15 : numVal('esppDiscount'),
+        esppBonus: isOn('esppBonus'),
         hsaPerPaycheck: isOn('hasHsa') ? curVal('hsaPerPaycheck') : 0,
         hsaEmployerAnnual: isOn('hasHsa') ? curVal('hsaEmployer') : 0,
         hsaCoverage: $('hsaCoverage').value,
@@ -344,6 +348,9 @@ function readInputs(overrides) {
         w4Extra: curVal('w4Extra'),
         w4ClaimDependents: isOn('w4Dependents'),
         w4Step2: isOn('w4Step2'),
+        targetRefund: curVal('targetRefund'),
+        priorYearTax: curVal('priorYearTax'),
+        priorYearAgi: curVal('priorYearAgi'),
         bonusAnnual: isOn('hasBonus') ? curVal('bonusAnnual') : 0,
         bonusMonth: parseInt($('bonusMonth').value) || 9,
         bonus401k: isOn('bonus401k'),
@@ -402,6 +409,7 @@ function updateConditionalFields(plan) {
     show('salaryField', !hourly);
     show('hourlyRateField', hourly);
     show('hoursField', hourly);
+    ['raiseSalaryField', 'raiseMonthField', 'raiseHint'].forEach(id => show(id, isOn('hasRaise')));
     show('bonusFields', isOn('hasBonus'));
     show('rsuFields', isOn('hasRsu'));
     show('spouseFields', inp.filingStatus === 'married_jointly');
@@ -755,6 +763,7 @@ function renderTaxes(plan) {
         $('taxBreakdown').innerHTML = '<div class="empty-note">Enter your pay to see your taxes.</div>';
         $('taxRefundContent').innerHTML = '<div class="empty-note">Enter your pay to estimate your refund.</div>';
         $('deductionSummary').innerHTML = '';
+        $('w4Advice').innerHTML = '';
         return;
     }
 
@@ -830,6 +839,52 @@ function renderTaxes(plan) {
     else msgs.push(alertBox('info', `Using the ${fmt0(L.standard)} standard deduction — itemizing would only total ${fmt0(L.itemized)} (SALT ${fmt0(L.saltAllowed)} allowed of ${fmt0(L.saltPaid)} paid${D.saltCap ? `, cap ${fmt0(L.saltCap)}` : ''}).`));
     if (L.nonItemizerCharitable > 0) msgs.push(alertBox('info', `Your charitable gifts still count: ${fmt0(L.nonItemizerCharitable)} deducted without itemizing.`));
     $('deductionSummary').innerHTML = msgs.join('');
+    renderW4Advice(plan);
+}
+
+// "Should you withhold extra?" — line 4(c) for the target refund, the rest of this year, and the penalty safe harbor
+function renderW4Advice(plan) {
+    const W = plan.refund.w4, SH = W.safeHarbor, R = plan.refund, inp = plan.inputs, n = plan.payFrequency;
+    const now = new Date();
+    const target = W.targetRefund;
+    const targetText = target > 0 ? `a ${fmt0(target)} refund` : 'breaking even';
+    let html = '<div class="stat-list">';
+    html += statRow('Line 4(c) now', `${fmt(inp.w4Extra)}/check`, { sub: `Projected ${R.federal >= 0 ? 'refund' : 'amount due'}: ${fmt0(Math.abs(R.federal))}` });
+    html += statRow(`For ${targetText} in ${plan.year}`, `${fmt(W.recommendedExtra)}/check`, { cls: 'total', color: 'var(--accent)' });
+    const shPct = SH.priorFactor > 1 ? '110' : '100';
+    html += statRow('Lowest that avoids a penalty', `${fmt(SH.minimumExtra)}/check`, { sub: SH.basis === 'prior' ? `Covers ${shPct}% of last year's tax (${fmt0(SH.required)}) or leaves under $1,000 due` : `Covers 90% of this year's tax (${fmt0(SH.required)}) or leaves under $1,000 due` });
+    html += '</div>';
+
+    const msgs = [];
+    if (Math.abs(W.recommendedExtra - inp.w4Extra) < 5) {
+        msgs.push(alertBox('good', `Your W-4 is about right for ${targetText}.`));
+    } else if (W.recommendedExtra === 0 && W.refundAtZeroExtra > target + 100) {
+        msgs.push(alertBox('info', `Even with no extra withholding you'd get about ${fmt0(W.refundAtZeroExtra)} back. To shrink it further, list deductions or credits on W-4 lines 3–4(b), or check Step 2 isn't on when it doesn't need to be.`));
+    }
+
+    // Mid-year: only the paychecks still to come can change this year's result
+    let penaltyMsg = !SH.met ? `Withholding of ${fmt0(R.federalWithheld)} is below the penalty safe harbor (${fmt0(SH.required)}). Raise line 4(c) to at least ${fmt(SH.minimumExtra)} per paycheck.` : '';
+    if (plan.year === now.getFullYear()) {
+        const left = plan.paychecks.filter(p => p.date > now && p.gross > 0).length;
+        if (left === 0) {
+            msgs.push(alertBox('info', `Every ${plan.year} paycheck is paid, so this year's result is set. Switch the year to ${plan.year + 1} to plan your next W-4.`));
+            if (!SH.met) penaltyMsg = `Withholding of ${fmt0(R.federalWithheld)} is below the penalty safe harbor (${fmt0(SH.required)}) and no paychecks are left. An estimated payment (Form 1040-ES) by January 15 reduces the penalty.`;
+        } else if (left < n) {
+            const rest = Math.max(0, inp.w4Extra + (target - R.federal) / left);
+            const stillBack = R.federal - (inp.w4Extra - rest) * left;
+            msgs.push(alertBox('info', `Only ${left} paycheck${left === 1 ? '' : 's'} left in ${plan.year}. ${fmt(rest)}/check for the rest of the year would ${rest === 0 && stillBack > target + 100 ? `still leave about ${fmt0(stillBack)} coming back` : `land near ${targetText}`}. The full-year number above is the one to use from January — check it with ${plan.year + 1} selected.`));
+            if (!SH.met) {
+                const restMin = Math.max(0, inp.w4Extra + SH.penaltyFreeIncrease / left);
+                penaltyMsg = `Withholding of ${fmt0(R.federalWithheld)} is below the penalty safe harbor (${fmt0(SH.required)}). With ${left} paycheck${left === 1 ? '' : 's'} left, raise line 4(c) to at least ${fmt(restMin)} for the rest of ${plan.year}, or make an estimated payment (Form 1040-ES).`;
+            }
+        }
+    }
+
+    if (penaltyMsg) msgs.push(alertBox('bad', penaltyMsg));
+    if (!(inp.priorYearTax > 0)) msgs.push(alertBox('info', `Add last year's total tax and AGI to use the prior-year rule: 100% of last year's tax, or 110% if last year's AGI was over $150k. It's often the lower bar when your pay is rising.`));
+    else if (!SH.priorAgiKnown) msgs.push(alertBox('info', `Using 110% of last year's tax. If last year's AGI was $150k or less, add it above and the bar drops to 100%.`));
+    msgs.push(`<div class="hint">Line 4(c) is added to every regular paycheck. Bonuses and RSUs are withheld at the flat supplemental rate either way. Update it on your employer's W-4 form; the change shows up a paycheck or two later.</div>`);
+    $('w4Advice').innerHTML = html + `<div class="alerts" style="margin-top: 0.9rem;">${msgs.join('')}</div>`;
 }
 
 // ============================================================
@@ -884,7 +939,7 @@ function renderPaycheckSchedule(plan) {
             <td>${s.kind === 'rsu' ? 'RSU' : 'Bonus'}</td><td>${s.dateLabel}</td><td>${fmt(s.amount)}</td>
             <td>${fmt(s.deferralRegular + s.catchUp)}</td><td>${fmt(s.afterTax)}</td><td>${fmt(s.match + (s.employerContrib || 0))}</td>
             <td>${fmt(s.fedWithholding)}</td><td>${fmt(s.ss + s.medicare + s.addlMedicare)}</td>
-            <td>${fmt(s.stateWithholding + s.localWithholding + sumProg(s))}</td><td>—</td>
+            <td>${fmt(s.stateWithholding + s.localWithholding + sumProg(s))}</td><td>${s.espp ? fmt(s.espp) : '—'}</td>
             <td class="th-cell">${fmt(s.net)}${s.cash ? '' : ' (shares)'}</td></tr>` })))
         .sort((a, b) => a.t - b.t).map(r => r.html).join('');
     const T = plan.totals;

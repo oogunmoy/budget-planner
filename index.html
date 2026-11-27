@@ -235,6 +235,21 @@
                                         <label for="state">State</label>
                                         <select id="state" onchange="calculate();"></select>
                                     </div>
+                                    <label class="toggle-row full"><input type="checkbox" class="switch" id="hasRaise" onchange="calculate();"> My pay changes during the year (raise, promotion)</label>
+                                    <div class="field hidden" id="raiseSalaryField">
+                                        <label for="raiseSalary">New annual pay</label>
+                                        <div class="affix has-pre"><span class="pre">$</span><input type="text" id="raiseSalary" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                    </div>
+                                    <div class="field hidden" id="raiseMonthField">
+                                        <label for="raiseMonth">Starting</label>
+                                        <select id="raiseMonth" onchange="calculate();">
+                                            <option value="1">January 1</option><option value="2">February 1</option><option value="3">March 1</option>
+                                            <option value="4">April 1</option><option value="5">May 1</option><option value="6">June 1</option>
+                                            <option value="7">July 1</option><option value="8">August 1</option><option value="9" selected>September 1</option>
+                                            <option value="10">October 1</option><option value="11">November 1</option><option value="12">December 1</option>
+                                        </select>
+                                    </div>
+                                    <div class="hint full hidden" id="raiseHint">Enter your pay before the change above. The new rate applies to paychecks dated on or after this day.</div>
                                 </div>
                             </div>
                         </div>
@@ -513,6 +528,7 @@
                                         <label for="esppDiscount">Plan discount</label>
                                         <div class="affix has-suf"><input type="number" id="esppDiscount" placeholder="15" value="15" min="0" max="15" step="1" oninput="calculate();"><span class="suf">%</span></div>
                                     </div>
+                                    <label class="toggle-row full"><input type="checkbox" class="switch" id="esppBonus" onchange="calculate();"> ESPP also comes out of my bonus</label>
                                 </div>
                             </div>
                         </div>
@@ -667,6 +683,32 @@
                             <div><div class="panel-title">Taxes this year</div><div class="panel-desc">First paycheck and full year</div></div>
                         </div>
                         <div class="panel-body"><div class="stat-list" id="taxBreakdown"></div></div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-icon green"><svg class="icon"><use href="#i-pen"/></svg></div>
+                        <div><div class="panel-title">Should you withhold extra?</div><div class="panel-desc">What to put on W-4 line 4(c), and whether you're safe from an underpayment penalty</div></div>
+                    </div>
+                    <div class="panel-body">
+                        <div class="fields">
+                            <div class="field">
+                                <label for="targetRefund">Refund you're aiming for</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="targetRefund" inputmode="decimal" placeholder="0" oninput="handleCurrencyInput(this); calculate();"></div>
+                                <span class="hint">$0 breaks even; a small cushion like $500–$1,000 covers surprises</span>
+                            </div>
+                            <div class="field">
+                                <label for="priorYearTax">Last year's total federal tax (optional)</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="priorYearTax" inputmode="decimal" placeholder="Form 1040 line 24" oninput="handleCurrencyInput(this); calculate();"></div>
+                                <span class="hint">Lets the penalty check use the prior-year safe harbor</span>
+                            </div>
+                            <div class="field">
+                                <label for="priorYearAgi">Last year's AGI (optional)</label>
+                                <div class="affix has-pre"><span class="pre">$</span><input type="text" id="priorYearAgi" inputmode="decimal" placeholder="Form 1040 line 11" oninput="handleCurrencyInput(this); calculate();"></div>
+                                <span class="hint">Over $150k means the prior-year rule needs 110%</span>
+                            </div>
+                        </div>
+                        <div id="w4Advice" style="margin-top: 1rem;"></div>
                     </div>
                 </div>
                 <div class="panel">

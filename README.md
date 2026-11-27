@@ -9,11 +9,11 @@ A paycheck, tax and budget planner that works out every paycheck of the year —
 | | |
 |---|---|
 | **Overview** | KPIs (take-home per paycheck, spendable per month, left over, refund/tax due, saved this year), where each paycheck goes, take-home across the year, things to watch |
-| **Income** | Salary or hourly · weekly / biweekly / twice-a-month / monthly on real pay dates · bonus and RSU vests · household (age, children, spouse's wages for joint returns, other take-home income, other taxable income with nothing withheld) · state programs (WA Cares exemption, employer-paid WA Paid Leave / CA SDI) · W-4 settings |
-| **Benefits** | Turn on only what you have: retirement plan (401(k)/403(b)/457/TSP — pre-tax or Roth, match with an optional % of pay cap and year-end true-up, employer non-elective contribution, after-tax/mega backdoor), health insurance premiums, HSA (self/family, 55+ catch-up), FSA, ESPP, and any other payroll deduction with its tax treatment |
+| **Income** | Salary or hourly · weekly / biweekly / twice-a-month / monthly on real pay dates · a raise or promotion partway through the year · bonus and RSU vests · household (age, children, spouse's wages for joint returns, other take-home income, other taxable income with nothing withheld) · state programs (WA Cares exemption, employer-paid WA Paid Leave / CA SDI) · W-4 settings |
+| **Benefits** | Turn on only what you have: retirement plan (401(k)/403(b)/457/TSP — pre-tax or Roth, match with an optional % of pay cap and year-end true-up, employer non-elective contribution, after-tax/mega backdoor), health insurance premiums, HSA (self/family, 55+ catch-up), FSA, ESPP (optionally from your bonus too; stops at the $25,000 purchase limit), and any other payroll deduction with its tax treatment |
 | **Budget** | Bills, Spending, Savings goals and **Giving** — monthly, against your average take-home |
 | **Debt** | Avalanche vs. snowball and target payoff dates using your monthly surplus |
-| **Taxes** | What's withheld vs. what you'll owe, with the reasons (RSUs withheld at 22%, two incomes on a joint return, Additional Medicare, credit phase-outs…), plus itemized deductions |
+| **Taxes** | What's withheld vs. what you'll owe, with the reasons (RSUs withheld at 22%, two incomes on a joint return, Additional Medicare, credit phase-outs…), a withholding check (what to put on W-4 line 4(c) for the refund you want, the rest-of-year amount, and the underpayment-penalty safe harbor), plus itemized deductions |
 | **Cash flow** | Month-by-month surplus with a running balance, the before/after max-out comparison, and a table of every paycheck |
 | **Data & settings** | Tax figures with sources and check dates, saved plans, backup/restore file, share links, Excel export, theme, install |
 

@@ -27,7 +27,7 @@ async function exportToExcel() {
         const inp = plan.inputs;
         const paychecks = plan.payFrequency;
         const perMonth = paychecks / 12;
-        const salary = inp.salary;
+        const salary = plan.totals.salary;
         const p0 = plan.summary.first;
         const gross = p0.gross;
         const T = plan.totals;
@@ -598,7 +598,7 @@ async function exportToExcel() {
                 p.stateWithholding + p.localWithholding, sumPrograms(p.programs), p.espp + p.customPostTax + p.charity, p.takeHome] }))
             .concat(plan.supplemental.map(s => ({ t: s.date.getTime() + 1, supp: true, cells: ['', s.dateLabel, s.kind === 'rsu' ? (s.cash ? 'RSU (sold)' : 'RSU (shares)') : 'Bonus',
                 s.amount, s.preTax401k, s.roth401k, s.afterTax, s.match + (s.employerContrib || 0), 0, 0, s.fedWithholding, s.ss, s.medicare + s.addlMedicare,
-                s.stateWithholding + s.localWithholding, sumPrograms(s.programs), 0, s.net] })))
+                s.stateWithholding + s.localWithholding, sumPrograms(s.programs), s.espp || 0, s.net] })))
             .sort((a, b) => a.t - b.t);
         events.forEach((ev, idx) => {
             const row = ps.addRow(ev.cells.map((v, i) => i >= 3 ? R(v) : v));
