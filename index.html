@@ -1499,6 +1499,66 @@ body.light .theme-toggle .theme-icon {
     transform: translateX(-50%) translateY(0);
 }
 
+/* ============================================================
+   Tax-data overhaul: banner, limits panel, notes, schedule
+   ============================================================ */
+.data-banner {
+    background: rgba(253, 203, 110, 0.12);
+    border: 1px solid var(--orange);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+.data-banner code { font-size: 0.8rem; }
+/* Let grid columns shrink below their inputs' intrinsic width (prevents horizontal scroll) */
+.grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.form-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+input, select { min-width: 0; }
+@media (max-width: 768px) {
+    .grid-2, .form-row { grid-template-columns: minmax(0, 1fr); }
+}
+.limits-content.open { max-height: 1200px; }
+.adv-content.open { max-height: 2000px; }
+.section-toggle { font-size: 0.95rem; padding: 0.75rem 1rem; }
+.toggle-summary { color: var(--text-dim); font-weight: 400; font-size: 0.8rem; margin-left: 0.5rem; }
+.form-subhead {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent-light);
+    font-weight: 600; margin: 0.75rem 0 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border);
+}
+.field-hint { font-size: 0.72rem; color: var(--text-dim); line-height: 1.4; }
+.checkbox-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 0.5rem; }
+label.check {
+    display: inline-flex; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0;
+    font-size: 0.82rem; color: var(--text); cursor: pointer;
+}
+label.check input { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); }
+.limits-grid { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; }
+.est-badge {
+    display: inline-block; font-size: 0.65rem; font-weight: 600; padding: 0 0.35rem; border-radius: 4px;
+    background: rgba(253, 203, 110, 0.2); color: var(--orange); vertical-align: middle;
+}
+.limits-sources { margin-top: 0.5rem; font-size: 0.75rem; }
+.limits-sources summary { cursor: pointer; color: var(--accent-light); }
+.limits-sources ul { margin: 0.4rem 0 0 1.1rem; line-height: 1.5; }
+.plan-notes { list-style: none; margin-top: 1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.plan-notes li { font-size: 0.82rem; padding: 0.5rem 0.75rem; border-radius: 8px; line-height: 1.5; }
+.plan-notes .note-warn { background: rgba(225, 112, 85, 0.12); color: var(--text); border-left: 3px solid var(--red); }
+.plan-notes .note-info { background: var(--surface2); color: var(--text-dim); border-left: 3px solid var(--blue); }
+#scheduleContent summary { cursor: pointer; color: var(--accent-light); font-size: 0.9rem; margin-bottom: 0.75rem; }
+.schedule-wrap { overflow-x: auto; }
+.schedule-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; white-space: nowrap; }
+.schedule-table th, .schedule-table td { padding: 0.35rem 0.5rem; text-align: right; border-bottom: 1px solid var(--border); }
+.schedule-table th:nth-child(-n+2), .schedule-table td:nth-child(-n+2) { text-align: left; }
+.schedule-table thead th { color: var(--text-dim); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+.schedule-table .th-cell { color: var(--green); font-weight: 600; }
+.schedule-table .supp-row td { background: rgba(253, 203, 110, 0.08); }
+.schedule-table tfoot td { font-weight: 700; border-top: 2px solid var(--border); }
+@media print {
+    .data-banner { border-color: #d97706 !important; }
+    .adv-content, .limits-content { max-height: none !important; }
+}
+
     </style>
 </head>
 <body>
@@ -1541,54 +1601,57 @@ body.light .theme-toggle .theme-icon {
 
         <div style="font-size:0.9rem; line-height:1.8; color:var(--text);">
             <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 1: Enter Your Income</h3>
-            <p>Enter your <strong>annual salary</strong>, select your <strong>filing status</strong>, <strong>state</strong>, and <strong>pay frequency</strong> (weekly, biweekly, semi-monthly, or monthly). The tool calculates your gross pay per paycheck automatically.</p>
-            <p>If your paycheck withholds extra federal tax (for RSUs, bonuses, etc.), enter that in <strong>W-4 Extra Withholding</strong>.</p>
+            <p>Enter your <strong>annual salary</strong>, select your <strong>filing status</strong>, <strong>state</strong>, and <strong>pay frequency</strong> (weekly, biweekly, semi-monthly, or monthly). Paychecks are placed on real dates for the year, so months with a third biweekly paycheck show up correctly.</p>
+            <p>Add a <strong>cash bonus</strong> and <strong>RSU vests</strong> if you have them. They're withheld at the flat 22% supplemental rate, and RSUs are treated as shares (not spendable cash) unless you tick "I sell RSUs at vest". If your paycheck withholds extra federal tax, enter it in <strong>W-4 Extra Withholding</strong>.</p>
 
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 2: Set Your IRS Limits</h3>
-            <p>Click <strong>⚙️ IRS Contribution Limits</strong> to select the tax year. Limits for 2024–2026 are built in. Future years show a warning and use the latest available.</p>
+            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 2: Pick the Tax Year</h3>
+            <p>Open <strong>⚙️ Tax Year & IRS Limits</strong> to choose the year. Brackets, standard deduction, 401(k)/HSA/FSA limits, the Social Security wage base and credits are built in for 2024–2027, with sources and the date they were checked. If a year isn't published yet, a banner says which figures are estimates.</p>
 
             <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 3: Pre-Tax Deductions</h3>
             <p>These reduce your taxable income:</p>
             <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>401(k) Employee %</strong> — your pre-tax contribution as % of gross</li>
+                <li><strong>401(k) Employee %</strong> — pre-tax or Roth. Contributions stop at the IRS limit, and catch-ups are added automatically once you enter your age (50+, or the higher 60–63 limit).</li>
                 <li><strong>Employer Match %</strong> — percentage of <em>your</em> contribution the employer matches (e.g. 50% means they add $0.50 per $1 you contribute)</li>
-                <li><strong>HSA</strong> — your per-paycheck amount + employer annual lump sum</li>
-                <li><strong>AD&D Insurance</strong> — per paycheck</li>
+                <li><strong>HSA</strong> — self-only or family coverage; your per-paycheck amount stops automatically so you plus your employer stay within the limit</li>
+                <li><strong>Health FSA / Dependent Care FSA</strong>, <strong>AD&D</strong> and other pre-tax items</li>
             </ul>
 
             <h3 style="color:var(--orange); margin:1rem 0 0.5rem;">Step 4: Post-Tax Deductions</h3>
             <p>These come out of your paycheck but do NOT reduce taxes:</p>
             <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>After-Tax 401(k) %</strong> — mega backdoor Roth contributions</li>
-                <li><strong>ESPP %</strong> — employee stock purchase plan</li>
+                <li><strong>After-Tax 401(k) %</strong> — mega backdoor Roth contributions (you'll get a warning if they crowd out your match)</li>
+                <li><strong>ESPP %</strong> — capped by the $25,000 purchase limit at your plan's discount</li>
                 <li><strong>Legal Plan / LTD Offset</strong> — per paycheck amounts</li>
             </ul>
 
-            <h3 style="color:var(--red); margin:1rem 0 0.5rem;">Step 5: Review Tax Breakdown</h3>
-            <p>See your estimated federal, Social Security, Medicare, state, and WA Cares taxes per paycheck. These are <em>estimates</em> based on tax brackets — your actual withholding depends on your W-4.</p>
+            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 5: Household, Credits & Itemized Deductions</h3>
+            <p>Optional. Add your age, children and other dependents (child tax credit), a local income tax rate, and itemized deductions (mortgage interest, charitable gifts, property tax). State income tax is counted toward the SALT cap automatically, and the tool uses whichever is larger: standard or itemized.</p>
 
-            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 6: 401(k) Front-Load Tracker</h3>
+            <h3 style="color:var(--red); margin:1rem 0 0.5rem;">Step 6: Review Tax Breakdown</h3>
+            <p>See federal withholding, Social Security, Medicare, state income tax (2026 brackets for every state) and state programs like WA Cares, WA Paid Leave and CA SDI. Withholding is calculated per paycheck the way payroll does it, so it changes when your 401(k) maxes out or you pass the Social Security wage base.</p>
+
+            <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">Step 7: 401(k) Front-Load Tracker</h3>
             <p>If you contribute to a 401(k), the tracker shows:</p>
             <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li>Separate progress bars for employee pre-tax, employer match, and after-tax</li>
-                <li>Combined 415(c) stacked bar ($72k limit for 2026)</li>
+                <li>Separate progress bars for employee, catch-up, employer match, and after-tax</li>
+                <li>Combined 415(c) stacked bar for the selected year</li>
                 <li>Exact paycheck # and date when each limit is hit</li>
                 <li>Side-by-side take-home comparison: during front-loading vs after max-out</li>
             </ul>
 
-            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 7: Add Bills, Spending & Savings</h3>
+            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 8: Add Bills, Spending & Savings</h3>
             <p>Add your <strong>monthly</strong> expenses. Click <strong>+ Add</strong> to add rows, <strong>×</strong> to remove. These are used by the cash flow analysis.</p>
 
-            <h3 style="color:var(--blue); margin:1rem 0 0.5rem;">Step 8: Annual Cash Flow Analysis</h3>
-            <p>Because front-loading means uneven paychecks, this section shows:</p>
+            <h3 style="color:var(--blue); margin:1rem 0 0.5rem;">Step 9: Cash Flow & Paycheck Schedule</h3>
+            <p>Because paychecks change during the year, this section shows:</p>
             <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
-                <li><strong>Blended annual take-home</strong> — what you actually get across both phases</li>
+                <li><strong>Annual cash take-home</strong> — every paycheck plus cash bonus</li>
                 <li><strong>Monthly budget allowance</strong> — annual ÷ 12, the safe amount to spend per month</li>
-                <li><strong>Savings buffer needed</strong> — cash reserve for the lean front-loading months</li>
-                <li><strong>12-month grid</strong> — green/red per month showing surplus or deficit</li>
+                <li><strong>Savings buffer needed</strong> — cash reserve for the lean months</li>
+                <li><strong>12-month grid</strong> and a full <strong>paycheck-by-paycheck table</strong></li>
             </ul>
 
-            <h3 style="color:var(--red); margin:1rem 0 0.5rem;">Step 9: Debt Payoff Planner</h3>
+            <h3 style="color:var(--red); margin:1rem 0 0.5rem;">Step 10: Debt Payoff Planner</h3>
             <p>Add debts with name, type, balance, APR, minimum payment, and optional <strong>target payoff date</strong>. The tool:</p>
             <ul style="margin-left:1.5rem; margin-bottom:0.5rem;">
                 <li>Calculates the <strong>required monthly payment</strong> to hit your target date</li>
@@ -1596,8 +1659,8 @@ body.light .theme-toggle .theme-icon {
                 <li>Compares <strong>Avalanche</strong> (highest interest first) vs <strong>Snowball</strong> (smallest balance first) strategies</li>
             </ul>
 
-            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 10: Export to Excel</h3>
-            <p>Click <strong>Export Budget to Excel</strong> to download a styled spreadsheet. You can upload an existing <code>.xlsx</code> file to append a new sheet — great for tracking budgets month over month.</p>
+            <h3 style="color:var(--green); margin:1rem 0 0.5rem;">Step 11: Export to Excel</h3>
+            <p>Click <strong>Export Budget to Excel</strong> to download a styled spreadsheet plus a sheet with every paycheck. You can upload an existing <code>.xlsx</code> file to append new sheets — great for tracking budgets month over month.</p>
 
             <h3 style="color:var(--accent-light); margin:1rem 0 0.5rem;">🧰 Toolbar Features</h3>
             <p>The header toolbar provides quick access to power features:</p>
@@ -1610,7 +1673,7 @@ body.light .theme-toggle .theme-icon {
             </ul>
 
             <h3 style="color:var(--orange); margin:1rem 0 0.5rem;">🧾 Tax Refund Estimator</h3>
-            <p>Scroll down to see the <strong>Tax Refund Estimator</strong>, which compares your total withholding against your actual tax liability. It shows whether you'll likely get a <strong>refund</strong> or <strong>owe</strong> at tax time, with tips on adjusting your W-4.</p>
+            <p>Scroll down to see the <strong>Tax Refund Estimator</strong>. It compares what's actually withheld from each paycheck (plus bonus/RSU withholding) with what you'll owe on your return, and lists what's driving the difference — for example RSUs withheld at 22% when you're in a higher bracket, or the extra Medicare tax.</p>
 
             <div style="margin-top:1.5rem; padding:1rem; background:var(--surface2); border-radius:10px; font-size:0.85rem; color:var(--text-dim);">
                 💡 <strong>Tip:</strong> All calculations update instantly as you type. Start with your salary and work your way down — the tool builds on each section.
@@ -1620,6 +1683,8 @@ body.light .theme-toggle .theme-icon {
 </div>
 
 <div class="container">
+
+    <div id="dataBanner" class="data-banner" style="display:none;"></div>
 
     <!-- Row 1: Income & Tax Setup -->
     <div class="grid-2">
@@ -1661,8 +1726,46 @@ body.light .theme-toggle .theme-icon {
                     <input type="text" id="w4Extra" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
                 </div>
             </div>
-            <button class="limits-toggle" onclick="toggleLimits();">
-                <span>⚙️ IRS Contribution Limits</span>
+            <div class="form-subhead">Bonus & Stock (optional)</div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Annual Cash Bonus</label>
+                    <input type="text" id="bonusAnnual" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                </div>
+                <div class="form-group">
+                    <label>Bonus Paid In</label>
+                    <select id="bonusMonth" onchange="calculate();">
+                        <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                        <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                        <option value="7">July</option><option value="8">August</option><option value="9" selected>September</option>
+                        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>RSUs Vesting This Year (value)</label>
+                    <input type="text" id="rsuAnnual" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                </div>
+                <div class="form-group">
+                    <label>RSU Vest Schedule</label>
+                    <select id="rsuSchedule" onchange="calculate();">
+                        <option value="quarterly-feb" selected>Quarterly (Feb, May, Aug, Nov)</option>
+                        <option value="quarterly-mar">Quarterly (Mar, Jun, Sep, Dec)</option>
+                        <option value="quarterly-jan">Quarterly (Jan, Apr, Jul, Oct)</option>
+                        <option value="monthly">Monthly</option>
+                        <option value="semiannual">Twice a year (Mar, Sep)</option>
+                        <option value="annual">Once a year (Mar)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="checkbox-row">
+                <label class="check"><input type="checkbox" id="bonus401k" checked onchange="calculate();"> 401(k) % also applies to bonus</label>
+                <label class="check"><input type="checkbox" id="rsuAsCash" onchange="calculate();"> I sell RSUs at vest (count as cash)</label>
+            </div>
+            <div class="field-hint">Bonuses and RSUs are withheld at a flat 22% federal rate (37% over $1M) — the refund estimator shows if that's enough.</div>
+            <button class="limits-toggle" onclick="toggleLimits();" style="margin-top: 0.75rem;">
+                <span>⚙️ Tax Year & IRS Limits</span>
                 <span id="limitsArrow">▸</span>
             </button>
             <div class="limits-content" id="limitsContent">
@@ -1684,10 +1787,27 @@ body.light .theme-toggle .theme-icon {
                 <div class="form-group">
                     <label>401(k) Employee %</label>
                     <input type="number" id="contrib401k" placeholder="6" min="0" max="100" step="0.5" oninput="calculate();">
+                    <div class="field-hint" id="catchUpHint"></div>
                 </div>
+                <div class="form-group">
+                    <label>401(k) Type</label>
+                    <select id="deferralType" onchange="calculate();">
+                        <option value="pretax" selected>Pre-tax (traditional)</option>
+                        <option value="roth">Roth (taxed now)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
                 <div class="form-group">
                     <label>Employer Match (% of your contribution)</label>
                     <input type="number" id="employerMatch" placeholder="e.g. 50" min="0" max="200" step="1" value="50" oninput="calculate();">
+                </div>
+                <div class="form-group">
+                    <label>HSA Coverage</label>
+                    <select id="hsaCoverage" onchange="calculate();">
+                        <option value="self" selected>Self-only</option>
+                        <option value="family">Family</option>
+                    </select>
                 </div>
             </div>
             <div class="form-row">
@@ -1698,6 +1818,16 @@ body.light .theme-toggle .theme-icon {
                 <div class="form-group">
                     <label>HSA — Employer Contribution (annual)</label>
                     <input type="text" id="hsaEmployer" placeholder="e.g. 500" value="500" oninput="handleCurrencyInput(this); calculate();">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Health FSA (per paycheck)</label>
+                    <input type="text" id="healthFsa" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                </div>
+                <div class="form-group">
+                    <label>Dependent Care FSA (annual)</label>
+                    <input type="text" id="dcfsa" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
                 </div>
             </div>
             <div class="form-row">
@@ -1724,9 +1854,15 @@ body.light .theme-toggle .theme-icon {
             </div>
             <div class="form-row">
                 <div class="form-group">
+                    <label>ESPP Discount %</label>
+                    <input type="number" id="esppDiscount" placeholder="10" min="0" max="15" step="1" value="10" oninput="calculate();">
+                </div>
+                <div class="form-group">
                     <label>Legal Plan (per paycheck)</label>
                     <input type="text" id="legalPlan" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
                 </div>
+            </div>
+            <div class="form-row">
                 <div class="form-group">
                     <label>LTD Offset (per paycheck)</label>
                     <input type="text" id="ltdOffset" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
@@ -1735,12 +1871,86 @@ body.light .theme-toggle .theme-icon {
         </div>
     </div>
 
+    <!-- Row 1.5: Household, credits & itemized deductions -->
+    <div class="card">
+        <button class="limits-toggle section-toggle" onclick="toggleHousehold();">
+            <span>🧾 Household, Credits & Itemized Deductions <span id="householdSummary" class="toggle-summary"></span></span>
+            <span id="householdArrow">▸</span>
+        </button>
+        <div class="limits-content adv-content" id="householdContent">
+            <div class="grid-2" style="padding-top: 1rem;">
+                <div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Your Age (end of year)</label>
+                            <input type="number" id="age" placeholder="e.g. 35" min="14" max="110" step="1" oninput="calculate();">
+                        </div>
+                        <div class="form-group">
+                            <label>Catch-up must be Roth?</label>
+                            <select id="rothCatchUp" onchange="calculate();">
+                                <option value="auto" selected>Auto (from your pay)</option>
+                                <option value="yes">Yes — last year's wages over the limit</option>
+                                <option value="no">No</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Children under 17</label>
+                            <input type="number" id="children" placeholder="0" min="0" max="20" step="1" oninput="calculate();">
+                        </div>
+                        <div class="form-group">
+                            <label>Other dependents</label>
+                            <input type="number" id="otherDependents" placeholder="0" min="0" max="20" step="1" oninput="calculate();">
+                        </div>
+                    </div>
+                    <div class="checkbox-row">
+                        <label class="check"><input type="checkbox" id="w4Dependents" checked onchange="calculate();"> Dependents claimed on my W-4 (Step 3)</label>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Local Income Tax %</label>
+                            <input type="number" id="localTax" placeholder="e.g. 3.876 for NYC" min="0" max="10" step="0.01" oninput="calculate();">
+                        </div>
+                        <div class="form-group" id="waCaresExemptRow" style="justify-content: flex-end;">
+                            <label class="check"><input type="checkbox" id="waCaresExempt" onchange="calculate();"> WA Cares exempt</label>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="field-hint" style="margin-bottom: 0.5rem;">Itemized deductions — used only if they beat the standard deduction. State & local income tax is added automatically.</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Property & other state/local taxes</label>
+                            <input type="text" id="itemSalt" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                        </div>
+                        <div class="form-group">
+                            <label>Mortgage interest</label>
+                            <input type="text" id="itemMortgage" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Charitable gifts</label>
+                            <input type="text" id="itemCharitable" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                        </div>
+                        <div class="form-group">
+                            <label>Other itemized</label>
+                            <input type="text" id="itemOther" placeholder="0" oninput="handleCurrencyInput(this); calculate();">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Row 2: Tax Breakdown & Summary -->
     <div class="card">
-        <h2><span class="icon icon-tax">📊</span> Tax Breakdown (Estimated Per Paycheck)</h2>
+        <h2><span class="icon icon-tax">📊</span> Tax Breakdown <span class="section-total-inline">first paycheck · annual totals below each</span></h2>
         <div class="summary-grid" id="taxBreakdown">
             <!-- Filled by JS -->
         </div>
+        <div id="planNotes"></div>
     </div>
 
     <!-- Row 2.5: 401k Front-Load Tracker -->
@@ -1765,6 +1975,7 @@ body.light .theme-toggle .theme-icon {
     <div class="grid-2">
         <div class="card">
             <h2><span class="icon icon-bills">🏠</span> Bills <span class="section-total-inline" id="billsTotal"></span></h2>
+            <div class="field-hint" style="margin-bottom: 0.5rem;">Enter monthly amounts.</div>
             <div id="billsList"></div>
             <button class="btn-add" onclick="addItem('bills');">+ Add Bill</button>
         </div>
@@ -1802,6 +2013,12 @@ body.light .theme-toggle .theme-icon {
         <div id="cashflowContent"></div>
     </div>
 
+    <!-- Row 4.55: Paycheck-by-paycheck schedule -->
+    <div class="card" id="scheduleCard" style="display:none;">
+        <h2><span class="icon icon-income">🗓️</span> Paycheck-by-Paycheck Schedule</h2>
+        <div id="scheduleContent"></div>
+    </div>
+
     <!-- Row 4.8: Tax Refund Estimator -->
     <div class="card" id="taxRefundCard" style="display:none;">
         <h2><span class="icon icon-tax">🧾</span> Tax Refund Estimator</h2>
@@ -1837,2975 +2054,6 @@ body.light .theme-toggle .theme-icon {
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-
-<script>
-// ============================================================
-// 2025 Federal Tax Brackets
-// ============================================================
-const FEDERAL_BRACKETS = {
-    single: [
-        { min: 0, max: 11925, rate: 0.10 },
-        { min: 11925, max: 48475, rate: 0.12 },
-        { min: 48475, max: 103350, rate: 0.22 },
-        { min: 103350, max: 197300, rate: 0.24 },
-        { min: 197300, max: 250525, rate: 0.32 },
-        { min: 250525, max: 626350, rate: 0.35 },
-        { min: 626350, max: Infinity, rate: 0.37 }
-    ],
-    married_jointly: [
-        { min: 0, max: 23850, rate: 0.10 },
-        { min: 23850, max: 96950, rate: 0.12 },
-        { min: 96950, max: 206700, rate: 0.22 },
-        { min: 206700, max: 394600, rate: 0.24 },
-        { min: 394600, max: 501050, rate: 0.32 },
-        { min: 501050, max: 751600, rate: 0.35 },
-        { min: 751600, max: Infinity, rate: 0.37 }
-    ],
-    married_separately: [
-        { min: 0, max: 11925, rate: 0.10 },
-        { min: 11925, max: 48475, rate: 0.12 },
-        { min: 48475, max: 103350, rate: 0.22 },
-        { min: 103350, max: 197300, rate: 0.24 },
-        { min: 197300, max: 250525, rate: 0.32 },
-        { min: 250525, max: 375800, rate: 0.35 },
-        { min: 375800, max: Infinity, rate: 0.37 }
-    ],
-    head_of_household: [
-        { min: 0, max: 17000, rate: 0.10 },
-        { min: 17000, max: 64850, rate: 0.12 },
-        { min: 64850, max: 103350, rate: 0.22 },
-        { min: 103350, max: 197300, rate: 0.24 },
-        { min: 197300, max: 250500, rate: 0.32 },
-        { min: 250500, max: 626350, rate: 0.35 },
-        { min: 626350, max: Infinity, rate: 0.37 }
-    ]
-};
-
-const STANDARD_DEDUCTION = {
-    single: 15000,
-    married_jointly: 30000,
-    married_separately: 15000,
-    head_of_household: 22500
-};
-
-// ============================================================
-// State Income Tax Rates (2025 approximations)
-// ============================================================
-const STATE_TAXES = {
-    AL: { name: "Alabama", rate: 0.05 },
-    AK: { name: "Alaska", rate: 0 },
-    AZ: { name: "Arizona", rate: 0.025 },
-    AR: { name: "Arkansas", rate: 0.039 },
-    CA: { name: "California", rate: 0.0725 },
-    CO: { name: "Colorado", rate: 0.044 },
-    CT: { name: "Connecticut", rate: 0.05 },
-    DE: { name: "Delaware", rate: 0.066 },
-    FL: { name: "Florida", rate: 0 },
-    GA: { name: "Georgia", rate: 0.0549 },
-    HI: { name: "Hawaii", rate: 0.0725 },
-    ID: { name: "Idaho", rate: 0.058 },
-    IL: { name: "Illinois", rate: 0.0495 },
-    IN: { name: "Indiana", rate: 0.0305 },
-    IA: { name: "Iowa", rate: 0.038 },
-    KS: { name: "Kansas", rate: 0.057 },
-    KY: { name: "Kentucky", rate: 0.04 },
-    LA: { name: "Louisiana", rate: 0.0425 },
-    ME: { name: "Maine", rate: 0.0715 },
-    MD: { name: "Maryland", rate: 0.0575 },
-    MA: { name: "Massachusetts", rate: 0.05 },
-    MI: { name: "Michigan", rate: 0.0425 },
-    MN: { name: "Minnesota", rate: 0.0785 },
-    MS: { name: "Mississippi", rate: 0.047 },
-    MO: { name: "Missouri", rate: 0.048 },
-    MT: { name: "Montana", rate: 0.059 },
-    NE: { name: "Nebraska", rate: 0.0564 },
-    NV: { name: "Nevada", rate: 0 },
-    NH: { name: "New Hampshire", rate: 0 },
-    NJ: { name: "New Jersey", rate: 0.0637 },
-    NM: { name: "New Mexico", rate: 0.049 },
-    NY: { name: "New York", rate: 0.0685 },
-    NC: { name: "North Carolina", rate: 0.045 },
-    ND: { name: "North Dakota", rate: 0.0195 },
-    OH: { name: "Ohio", rate: 0.035 },
-    OK: { name: "Oklahoma", rate: 0.0475 },
-    OR: { name: "Oregon", rate: 0.0875 },
-    PA: { name: "Pennsylvania", rate: 0.0307 },
-    RI: { name: "Rhode Island", rate: 0.0599 },
-    SC: { name: "South Carolina", rate: 0.064 },
-    SD: { name: "South Dakota", rate: 0 },
-    TN: { name: "Tennessee", rate: 0 },
-    TX: { name: "Texas", rate: 0 },
-    UT: { name: "Utah", rate: 0.0465 },
-    VT: { name: "Vermont", rate: 0.066 },
-    VA: { name: "Virginia", rate: 0.0575 },
-    WA: { name: "Washington", rate: 0, waCares: 0.0058 },
-    WV: { name: "West Virginia", rate: 0.0512 },
-    WI: { name: "Wisconsin", rate: 0.0653 },
-    WY: { name: "Wyoming", rate: 0 },
-    DC: { name: "District of Columbia", rate: 0.065 }
-};
-
-// ============================================================
-// IRS Limits by Year — fetched from limits.json, with embedded fallback
-// ============================================================
-let IRS_LIMITS = {
-    2024: { emp401k: 23000, total401k: 69000, hsa: 4150, ssWageBase: 168600 },
-    2025: { emp401k: 23500, total401k: 70000, hsa: 4300, ssWageBase: 176100 },
-    2026: { emp401k: 24500, total401k: 72000, hsa: 4400, ssWageBase: 184500 },
-};
-
-let selectedYear = new Date().getFullYear();
-
-async function fetchLimits() {
-    try {
-        const resp = await fetch('limits.json?_=' + Date.now());
-        if (!resp.ok) return;
-        const data = await resp.json();
-        // Merge fetched data (overwrites embedded values, adds new years)
-        for (const [year, vals] of Object.entries(data)) {
-            IRS_LIMITS[parseInt(year)] = vals;
-        }
-        // Refresh UI with potentially new data
-        initYearDropdown();
-        calculate();
-    } catch (e) {
-        // Fetch failed (local file or offline) — embedded fallback is used
-    }
-}
-
-function initYearDropdown() {
-    const sel = document.getElementById('taxYear');
-    const prevValue = sel.value;
-    sel.innerHTML = '';
-    const currentYear = new Date().getFullYear();
-    const knownYears = Object.keys(IRS_LIMITS).map(Number);
-    const maxYear = Math.max(currentYear + 2, ...knownYears);
-    const minYear = Math.min(2024, ...knownYears);
-    for (let y = maxYear; y >= minYear; y--) {
-        const opt = document.createElement('option');
-        opt.value = y;
-        opt.textContent = y;
-        sel.appendChild(opt);
-    }
-    // Restore previous selection or default to current year
-    sel.value = prevValue || currentYear;
-    selectedYear = parseInt(sel.value);
-    updateLimitsDisplay();
-}
-
-function onYearChange() {
-    selectedYear = parseInt(document.getElementById('taxYear').value);
-    updateLimitsDisplay();
-    calculate();
-}
-
-function updateLimitsDisplay() {
-    const el = document.getElementById('limitsDisplay');
-    const data = IRS_LIMITS[selectedYear];
-    if (!data) {
-        el.innerHTML = `<div style="background: rgba(225,112,85,0.15); color: var(--red); padding: 0.6rem 0.75rem; border-radius: 8px; font-size: 0.82rem;">
-            ⚠️ IRS limits for ${selectedYear} have not been announced yet. The tool will use the most recent available year (${getClosestYear()}) as an estimate.
-        </div>`;
-        return;
-    }
-    el.innerHTML = `
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem;">
-            <span>401(k) Employee Max:</span> <strong>${fmt(data.emp401k)}</strong>
-            <span>401(k) Total 415(c):</span> <strong>${fmt(data.total401k)}</strong>
-            <span>HSA Individual:</span> <strong>${fmt(data.hsa)}</strong>
-            <span>SS Wage Base:</span> <strong>${fmt(data.ssWageBase)}</strong>
-        </div>
-    `;
-}
-
-function getClosestYear() {
-    const years = Object.keys(IRS_LIMITS).map(Number).sort((a, b) => b - a);
-    return years[0];
-}
-
-function getLimits() {
-    if (IRS_LIMITS[selectedYear]) return IRS_LIMITS[selectedYear];
-    // Fall back to closest available year
-    const closest = getClosestYear();
-    return IRS_LIMITS[closest];
-}
-
-function toggleLimits() {
-    const content = document.getElementById('limitsContent');
-    const arrow = document.getElementById('limitsArrow');
-    content.classList.toggle('open');
-    arrow.textContent = content.classList.contains('open') ? '▾' : '▸';
-}
-
-function toggleGuide() {
-    const overlay = document.getElementById('guideOverlay');
-    overlay.style.display = overlay.style.display === 'none' ? '' : 'none';
-}
-
-function getPaychecks() {
-    return parseInt(document.getElementById('payFrequency').value) || 24;
-}
-
-// ============================================================
-// Initialization
-// ============================================================
-function initStateDropdown() {
-    const sel = document.getElementById('state');
-    const sorted = Object.entries(STATE_TAXES).sort((a, b) => a[1].name.localeCompare(b[1].name));
-    sorted.forEach(([code, info]) => {
-        const opt = document.createElement('option');
-        opt.value = code;
-        opt.textContent = `${info.name}${info.rate === 0 ? ' (no tax)' : ''}`;
-        sel.appendChild(opt);
-    });
-    // Default to Texas
-    sel.value = 'TX';
-}
-
-// Seed default budget items
-function initBudgetItems() {
-    const defaultBills = ['Rent/Mortgage', 'Utilities', 'Car Payment', 'Car Insurance', 'Phone'];
-    const defaultSpending = ['Groceries', 'Gas', 'Dining Out', 'Entertainment'];
-    const defaultSavings = ['Emergency Fund', 'Vacation'];
-
-    defaultBills.forEach(name => addItem('bills', name));
-    defaultSpending.forEach(name => addItem('spending', name));
-    defaultSavings.forEach(name => addItem('savings', name));
-}
-
-// ============================================================
-// Currency Input Formatting
-// ============================================================
-function handleCurrencyInput(el) {
-    let raw = el.value.replace(/[^0-9.]/g, '');
-    const parts = raw.split('.');
-    if (parts.length > 2) raw = parts[0] + '.' + parts.slice(1).join('');
-    // Add commas to integer part
-    const [int, dec] = raw.split('.');
-    const formatted = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    el.value = dec !== undefined ? formatted + '.' + dec : formatted;
-}
-
-function parseCurrency(val) {
-    if (!val) return 0;
-    return parseFloat(val.replace(/,/g, '')) || 0;
-}
-
-function fmt(n) {
-    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-// ============================================================
-// Dynamic List Items
-// ============================================================
-let itemCounter = 0;
-
-function addItem(category, defaultName = '') {
-    const list = document.getElementById(category + 'List');
-    const id = `item-${++itemCounter}`;
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.id = id;
-    div.innerHTML = `
-        <input type="text" placeholder="Name" value="${defaultName}" />
-        <input type="text" placeholder="$0.00" oninput="handleCurrencyInput(this); calculate();" />
-        <button class="btn-remove" onclick="removeItem('${id}');" title="Remove">×</button>
-    `;
-    list.appendChild(div);
-}
-
-function removeItem(id) {
-    document.getElementById(id)?.remove();
-    calculate();
-}
-
-function getCategoryTotal(category) {
-    const list = document.getElementById(category + 'List');
-    let total = 0;
-    list.querySelectorAll('.list-item').forEach(item => {
-        const amountInput = item.querySelectorAll('input')[1];
-        total += parseCurrency(amountInput.value);
-    });
-    return total;
-}
-
-// ============================================================
-// Tax Calculation
-// ============================================================
-function calcFederalTax(taxableIncome, filingStatus) {
-    const brackets = FEDERAL_BRACKETS[filingStatus];
-    let tax = 0;
-    for (const b of brackets) {
-        if (taxableIncome <= b.min) break;
-        const taxable = Math.min(taxableIncome, b.max) - b.min;
-        tax += taxable * b.rate;
-    }
-    return tax;
-}
-
-function calcFICA(grossAnnual, ssWageBase) {
-    const ss = Math.min(grossAnnual, ssWageBase) * 0.062;
-
-    // Medicare: 1.45% + 0.9% additional on income over $200,000
-    let medicare = grossAnnual * 0.0145;
-    if (grossAnnual > 200000) {
-        medicare += (grossAnnual - 200000) * 0.009;
-    }
-
-    return { ss, medicare, total: ss + medicare };
-}
-
-function calcStateTax(taxableIncome, stateCode) {
-    const state = STATE_TAXES[stateCode];
-    if (!state) return 0;
-    return taxableIncome * state.rate;
-}
-
-// ============================================================
-// Main Calculation
-// ============================================================
-function calculate() {
-    const annualSalary = parseCurrency(document.getElementById('annualSalary').value);
-    const filingStatus = document.getElementById('filingStatus').value;
-    const stateCode = document.getElementById('state').value;
-    const contrib401kPct = parseFloat(document.getElementById('contrib401k').value) || 0;
-    const employerMatchPct = parseFloat(document.getElementById('employerMatch').value) || 0;
-    const afterTax401kPct = parseFloat(document.getElementById('afterTax401k').value) || 0;
-    const esppPct = parseFloat(document.getElementById('espp').value) || 0;
-    const w4Extra = parseCurrency(document.getElementById('w4Extra').value);
-    const hsaPerPaycheck = parseCurrency(document.getElementById('hsaPerPaycheck').value);
-    const hsaEmployerAnnual = parseCurrency(document.getElementById('hsaEmployer').value);
-    const addInsurance = parseCurrency(document.getElementById('addInsurance').value);
-    const otherPreTax = parseCurrency(document.getElementById('otherPreTax').value);
-    const legalPlan = parseCurrency(document.getElementById('legalPlan').value);
-    const ltdOffset = parseCurrency(document.getElementById('ltdOffset').value);
-
-    const limits = getLimits();
-    const paychecks = getPaychecks();
-    const grossPerPaycheck = annualSalary / paychecks;
-
-    // --- Pre-tax deductions (reduce federal/state taxable income) ---
-    const employee401kPerPaycheck = grossPerPaycheck * (contrib401kPct / 100);
-    const employerMatchPerPaycheck = employee401kPerPaycheck * (employerMatchPct / 100);
-    const preTaxPerPaycheck = employee401kPerPaycheck + hsaPerPaycheck + addInsurance + otherPreTax;
-    const totalPreTaxAnnual = preTaxPerPaycheck * paychecks;
-
-    // --- Post-tax deductions (do NOT reduce taxable income) ---
-    const afterTax401kPerPaycheck = grossPerPaycheck * (afterTax401kPct / 100);
-    const esppPerPaycheck = grossPerPaycheck * (esppPct / 100);
-    const postTaxDeductionsPerPaycheck = afterTax401kPerPaycheck + esppPerPaycheck + legalPlan + ltdOffset;
-
-    // --- ESPP amount display ---
-    const esppEl = document.getElementById('esppAmount');
-    if (esppPerPaycheck > 0) {
-        esppEl.textContent = `— ${fmt(esppPerPaycheck)}/check · ${fmt(esppPerPaycheck * paychecks)}/year`;
-    } else {
-        esppEl.textContent = '';
-    }
-
-    // --- 401(k) Front-Load Calculation ---
-    const frontloadData = calc401kFrontload(
-        employee401kPerPaycheck, employerMatchPerPaycheck,
-        afterTax401kPerPaycheck, grossPerPaycheck, paychecks, limits
-    );
-
-    // --- Tax Calculations ---
-    const stdDeduction = STANDARD_DEDUCTION[filingStatus];
-
-    // Federal: gross - pre-tax deductions - standard deduction
-    const federalTaxableIncome = Math.max(0, annualSalary - totalPreTaxAnnual - stdDeduction);
-    const annualFederalTax = calcFederalTax(federalTaxableIncome, filingStatus);
-
-    // FICA: HSA payroll deductions are exempt from FICA; 401(k) is NOT exempt
-    const ficaWages = Math.max(0, annualSalary - (hsaPerPaycheck * paychecks));
-    const fica = calcFICA(ficaWages, limits.ssWageBase);
-
-    // State income tax: gross - pre-tax deductions
-    const stateTaxableIncome = Math.max(0, annualSalary - totalPreTaxAnnual);
-    const annualStateTax = calcStateTax(stateTaxableIncome, stateCode);
-
-    // WA Cares Fund (Washington state only — 0.58% of gross wages)
-    const stateInfo = STATE_TAXES[stateCode];
-    const waCaresPct = stateInfo?.waCares || 0;
-    const annualWaCares = annualSalary * waCaresPct;
-    const waCaresPerPaycheck = annualWaCares / paychecks;
-
-    const totalAnnualTax = annualFederalTax + fica.total + annualStateTax + annualWaCares;
-    const taxPerPaycheck = totalAnnualTax / paychecks + w4Extra;
-    const totalAnnualTaxWithExtra = totalAnnualTax + (w4Extra * paychecks);
-
-    // --- Take-home = Gross - PreTax - Taxes - PostTax ---
-    const takeHomePerPaycheck = grossPerPaycheck - preTaxPerPaycheck - taxPerPaycheck - postTaxDeductionsPerPaycheck;
-
-    // Budget items
-    const totalBills = getCategoryTotal('bills');
-    const totalSpending = getCategoryTotal('spending');
-    const totalSavings = getCategoryTotal('savings');
-    const totalBudgeted = totalBills + totalSpending + totalSavings;
-    const remaining = takeHomePerPaycheck - totalBudgeted;
-
-    // ---- Update UI ----
-
-    // Deductions total
-    const allDeductionsPerPaycheck = preTaxPerPaycheck + postTaxDeductionsPerPaycheck;
-    document.getElementById('deductionsTotal').textContent = allDeductionsPerPaycheck > 0 ? fmt(allDeductionsPerPaycheck) + '/paycheck' : '';
-
-    // Tax breakdown
-    let taxBreakdownHTML = `
-        <div class="summary-stat">
-            <div class="label">Federal Income Tax</div>
-            <div class="value" style="color: var(--red);">${fmt(annualFederalTax / paychecks + w4Extra)}</div>
-            <div class="sub">${fmt(annualFederalTax)}/year (brackets)${w4Extra > 0 ? ' + ' + fmt(w4Extra) + ' W-4 extra' : ''}</div>
-        </div>
-        <div class="summary-stat">
-            <div class="label">Social Security</div>
-            <div class="value" style="color: var(--red);">${fmt(fica.ss / paychecks)}</div>
-            <div class="sub">${fmt(fica.ss)}/year · 6.2%</div>
-        </div>
-        <div class="summary-stat">
-            <div class="label">Medicare</div>
-            <div class="value" style="color: var(--red);">${fmt(fica.medicare / paychecks)}</div>
-            <div class="sub">${fmt(fica.medicare)}/year · 1.45%${ficaWages > 200000 ? ' + 0.9%' : ''}</div>
-        </div>`;
-
-    if (annualStateTax > 0) {
-        taxBreakdownHTML += `
-        <div class="summary-stat">
-            <div class="label">State Tax (${stateInfo?.name || stateCode})</div>
-            <div class="value" style="color: var(--red);">${fmt(annualStateTax / paychecks)}</div>
-            <div class="sub">${fmt(annualStateTax)}/year · ${(stateInfo?.rate * 100 || 0).toFixed(2)}%</div>
-        </div>`;
-    }
-
-    if (waCaresPct > 0) {
-        taxBreakdownHTML += `
-        <div class="summary-stat">
-            <div class="label">WA Cares Fund (LTC)</div>
-            <div class="value" style="color: var(--red);">${fmt(waCaresPerPaycheck)}</div>
-            <div class="sub">${fmt(annualWaCares)}/year · ${(waCaresPct * 100).toFixed(2)}%</div>
-        </div>`;
-    }
-
-    if (annualStateTax === 0 && waCaresPct === 0) {
-        taxBreakdownHTML += `
-        <div class="summary-stat">
-            <div class="label">State Tax (${stateInfo?.name || stateCode})</div>
-            <div class="value" style="color: var(--green);">$0.00</div>
-            <div class="sub">No state income tax</div>
-        </div>`;
-    }
-
-    document.getElementById('taxBreakdown').innerHTML = taxBreakdownHTML;
-
-    // ---- 401(k) Front-Load Tracker ----
-    render401kFrontload(frontloadData, grossPerPaycheck, taxPerPaycheck, hsaPerPaycheck, addInsurance, otherPreTax, afterTax401kPerPaycheck, esppPerPaycheck, legalPlan, ltdOffset, limits);
-
-    // ---- 401(k) Max-Out Projection ----
-    renderProjection(contrib401kPct, afterTax401kPct, employerMatchPct, limits);
-
-    // ---- HSA Max Tracker ----
-    renderHsaTracker(hsaPerPaycheck, hsaEmployerAnnual, paychecks, limits);
-
-    // Category totals
-    document.getElementById('billsTotal').textContent = totalBills > 0 ? fmt(totalBills) : '';
-    document.getElementById('spendingTotal').textContent = totalSpending > 0 ? fmt(totalSpending) : '';
-    document.getElementById('savingsTotal').textContent = totalSavings > 0 ? fmt(totalSavings) : '';
-
-    // Take-home card
-    document.getElementById('takeHomeAmount').textContent = annualSalary > 0 ? fmt(takeHomePerPaycheck) : '$0.00';
-    document.getElementById('takeHomeSub').textContent = annualSalary > 0
-        ? `${fmt(takeHomePerPaycheck * paychecks)}/year · ${fmt(grossPerPaycheck)} gross per paycheck`
-        : 'Enter your salary above';
-
-    // Summary stats
-    document.getElementById('summaryStats').innerHTML = `
-        <div class="summary-stat">
-            <div class="label">Total Taxes</div>
-            <div class="value negative">${fmt(taxPerPaycheck)}</div>
-            <div class="sub">${annualSalary > 0 ? ((totalAnnualTaxWithExtra / annualSalary) * 100).toFixed(1) : '0.0'}% total tax rate</div>
-        </div>
-        <div class="summary-stat">
-            <div class="label">Pre-Tax Deductions</div>
-            <div class="value" style="color: var(--green);">${fmt(preTaxPerPaycheck)}</div>
-            <div class="sub">401k, HSA, AD&D, Other</div>
-        </div>
-        <div class="summary-stat">
-            <div class="label">Post-Tax Deductions</div>
-            <div class="value" style="color: var(--orange);">${fmt(postTaxDeductionsPerPaycheck)}</div>
-            <div class="sub">After-Tax 401k, ESPP, Legal, LTD</div>
-        </div>
-        <div class="summary-stat">
-            <div class="label">Remaining</div>
-            <div class="value ${remaining >= 0 ? 'positive' : 'negative'}">${fmt(remaining)}</div>
-            <div class="sub">${remaining >= 0 ? 'Surplus per paycheck ✓' : 'Over budget ⚠️'}</div>
-        </div>
-    `;
-
-    // Breakdown bars
-    const totalGross = grossPerPaycheck || 1;
-    const segments = [
-        { label: 'Taxes', amount: taxPerPaycheck, cls: 'bar-taxes' },
-        { label: 'Pre-Tax', amount: preTaxPerPaycheck, cls: 'bar-deductions' },
-        { label: 'After-Tax 401k', amount: afterTax401kPerPaycheck, cls: 'bar-savings' },
-        { label: 'ESPP', amount: esppPerPaycheck, cls: 'bar-spending' },
-        { label: 'Legal/LTD', amount: legalPlan + ltdOffset, cls: 'bar-remaining' },
-        { label: 'Bills', amount: totalBills, cls: 'bar-bills' },
-        { label: 'Spending', amount: totalSpending, cls: 'bar-spending' },
-        { label: 'Savings', amount: totalSavings, cls: 'bar-savings' },
-        { label: 'Remaining', amount: Math.max(0, remaining), cls: 'bar-remaining' }
-    ].filter(s => s.amount > 0);
-
-    document.getElementById('breakdownBars').innerHTML = segments.map(s => `
-        <div class="breakdown-item">
-            <span class="breakdown-label">${s.label}</span>
-            <div class="breakdown-bar-bg">
-                <div class="breakdown-bar ${s.cls}" style="width: ${Math.min(100, (s.amount / totalGross) * 100)}%"></div>
-            </div>
-            <span class="breakdown-amount">${fmt(s.amount)}</span>
-        </div>
-    `).join('');
-
-    // ---- Cash Flow Analysis ----
-    renderCashFlow(grossPerPaycheck, employee401kPerPaycheck, employerMatchPerPaycheck,
-        afterTax401kPerPaycheck, esppPerPaycheck, hsaPerPaycheck, addInsurance,
-        otherPreTax, legalPlan, ltdOffset, w4Extra, totalBills, totalSpending, totalSavings,
-        annualSalary, filingStatus, stateCode, limits);
-}
-
-// ============================================================
-// Annual Cash Flow Analysis
-// ============================================================
-function renderCashFlow(grossPP, empPP, matchPP, afterTaxPP, esppPP, hsaPP, addInsPP,
-    otherPrePP, legalPP, ltdPP, w4Extra, billsMonthly, spendMonthly, savMonthly,
-    salary, filingStatus, stateCode, limits) {
-
-    const card = document.getElementById('cashflowCard');
-    const content = document.getElementById('cashflowContent');
-
-    if (salary <= 0 || empPP <= 0) {
-        card.style.display = 'none';
-        return;
-    }
-    card.style.display = '';
-
-    const paychecks = getPaychecks();
-    const LIMIT_EMP = limits.emp401k;
-    const LIMIT_TOTAL = limits.total401k;
-
-    // Tax calculation (per paycheck, simplified as constant)
-    const preTaxPP = empPP + hsaPP + addInsPP + otherPrePP;
-    const preTaxAnnual = preTaxPP * paychecks;
-    const stdDed = STANDARD_DEDUCTION[filingStatus];
-    const fedTaxPP = calcFederalTax(Math.max(0, salary - preTaxAnnual - stdDed), filingStatus) / paychecks + w4Extra;
-    const ficaW = Math.max(0, salary - hsaPP * paychecks);
-    const fica = calcFICA(ficaW, limits.ssWageBase);
-    const ssPP = fica.ss / paychecks;
-    const medPP = fica.medicare / paychecks;
-    const stateTaxPP = calcStateTax(Math.max(0, salary - preTaxAnnual), stateCode) / paychecks;
-    const waCaresPP = (STATE_TAXES[stateCode]?.waCares || 0) * grossPP;
-    const taxesPP = fedTaxPP + ssPP + medPP + stateTaxPP + waCaresPP;
-
-    // Simulate each paycheck with 401k capping
-    let empCum = 0, matchCum = 0, atCum = 0;
-    const monthlyTakeHome = new Array(12).fill(0);
-    let annualTakeHome = 0;
-    let phase1End = null;
-
-    for (let i = 1; i <= paychecks; i++) {
-        // Employee pre-tax (capped)
-        let empThis = empPP;
-        if (empCum + empThis > LIMIT_EMP) empThis = Math.max(0, LIMIT_EMP - empCum);
-        empCum += empThis;
-
-        // Match (only when contributing)
-        const matchThis = empThis > 0 ? matchPP : 0;
-        matchCum += matchThis;
-
-        // After-tax (fill remaining 415c space)
-        const totalSoFar = empCum + matchCum + atCum;
-        let atThis = afterTaxPP;
-        if (totalSoFar + atThis > LIMIT_TOTAL) atThis = Math.max(0, LIMIT_TOTAL - totalSoFar);
-        atCum += atThis;
-
-        // This paycheck's actual deductions
-        const preTaxThis = empThis + hsaPP + addInsPP + otherPrePP;
-        const postTaxThis = atThis + esppPP + legalPP + ltdPP;
-        const takeHomeThis = grossPP - preTaxThis - taxesPP - postTaxThis;
-
-        annualTakeHome += takeHomeThis;
-        const monthIdx = Math.floor((i - 1) / 2);
-        monthlyTakeHome[monthIdx] += takeHomeThis;
-
-        if (phase1End === null && empCum >= LIMIT_EMP && (empCum + matchCum + atCum) >= LIMIT_TOTAL) {
-            phase1End = i;
-        }
-    }
-
-    if (!phase1End) phase1End = paychecks;
-
-    // Monthly expenses
-    const monthlyExpenses = billsMonthly + spendMonthly + savMonthly;
-    const annualExpenses = monthlyExpenses * 12;
-
-    // Monthly cash flow (income - expenses)
-    const monthlyCashFlow = monthlyTakeHome.map(income => income - monthlyExpenses);
-
-    // Cumulative cash flow to find max deficit (buffer needed)
-    let cumCashFlow = 0;
-    let maxDeficit = 0;
-    const cumulative = [];
-    for (let m = 0; m < 12; m++) {
-        cumCashFlow += monthlyCashFlow[m];
-        cumulative.push(cumCashFlow);
-        if (cumCashFlow < maxDeficit) maxDeficit = cumCashFlow;
-    }
-
-    const bufferNeeded = Math.abs(Math.min(0, maxDeficit));
-    const annualSurplus = annualTakeHome - annualExpenses;
-    const monthlyBudgetAllowance = annualTakeHome / 12;
-    const phase1Months = Math.ceil(phase1End / 2);
-    const phase2Months = 12 - phase1Months;
-
-    // Phase averages
-    const phase1TakeHome = monthlyTakeHome.slice(0, phase1Months).reduce((a, b) => a + b, 0);
-    const phase2TakeHome = monthlyTakeHome.slice(phase1Months).reduce((a, b) => a + b, 0);
-    const phase1Avg = phase1Months > 0 ? phase1TakeHome / phase1Months : 0;
-    const phase2Avg = phase2Months > 0 ? phase2TakeHome / phase2Months : 0;
-
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-    content.innerHTML = `
-        <div class="cf-annual-card">
-            <div class="cf-label">Annual Take-Home (Blended)</div>
-            <div class="cf-big">${fmt(annualTakeHome)}</div>
-            <div class="cf-sub">Monthly budget allowance: <strong>${fmt(monthlyBudgetAllowance)}</strong>/mo · ${fmt(annualTakeHome / paychecks)}/paycheck average</div>
-        </div>
-
-        <div class="cashflow-phases">
-            <div class="cf-phase ${phase1Avg - monthlyExpenses < 0 ? 'phase-deficit' : 'phase-surplus'}">
-                <div class="cf-title">⚡ Phase 1: Front-Loading (${months[0]}–${months[phase1Months - 1]})</div>
-                <div class="cf-amount" style="color: ${phase1Avg < monthlyExpenses ? 'var(--red)' : 'var(--green)'};">${fmt(phase1Avg)}/mo</div>
-                <div class="cf-detail">
-                    ${phase1Months} months · ${phase1End} paychecks<br>
-                    Monthly expenses: ${fmt(monthlyExpenses)}<br>
-                    ${phase1Avg < monthlyExpenses
-                        ? `<strong style="color:var(--red);">Shortfall: ${fmt(monthlyExpenses - phase1Avg)}/mo</strong>`
-                        : `<strong style="color:var(--green);">Surplus: ${fmt(phase1Avg - monthlyExpenses)}/mo</strong>`}
-                </div>
-            </div>
-            <div class="cf-phase phase-surplus">
-                <div class="cf-title">🎉 Phase 2: After Max-Out (${months[phase1Months]}–Dec)</div>
-                <div class="cf-amount" style="color: var(--green);">${fmt(phase2Avg)}/mo</div>
-                <div class="cf-detail">
-                    ${phase2Months} months · ${paychecks - phase1End} paychecks<br>
-                    Monthly expenses: ${fmt(monthlyExpenses)}<br>
-                    <strong style="color:var(--green);">Surplus: ${fmt(phase2Avg - monthlyExpenses)}/mo</strong>
-                </div>
-            </div>
-        </div>
-
-        ${bufferNeeded > 0 ? `
-        <div class="cf-buffer-bar">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <div style="font-size: 0.85rem; font-weight: 600;">💰 Savings Buffer Needed</div>
-                    <div style="font-size: 0.78rem; color: var(--text-dim);">Cash reserve to cover Phase 1 shortfall before Phase 2 recovery</div>
-                </div>
-                <div style="font-size: 1.5rem; font-weight: 700; color: var(--orange);">${fmt(bufferNeeded)}</div>
-            </div>
-        </div>
-        ` : `
-        <div class="cf-buffer-bar">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <div style="font-size: 0.85rem; font-weight: 600; color: var(--green);">✅ No Savings Buffer Needed</div>
-                    <div style="font-size: 0.78rem; color: var(--text-dim);">Your take-home covers expenses in every month</div>
-                </div>
-            </div>
-        </div>
-        `}
-
-        <div style="margin-top: 1.25rem;">
-            <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem;">Monthly Cash Flow</div>
-            <div class="cf-month-grid">
-                ${months.map((m, i) => {
-                    const cf = monthlyCashFlow[i];
-                    const cls = cf >= 0 ? 'surplus' : 'deficit';
-                    return `<div class="cf-month ${cls}">
-                        <span class="month-label">${m}</span>
-                        <span class="month-val">${cf >= 0 ? '+' : ''}${fmt(cf)}</span>
-                    </div>`;
-                }).join('')}
-            </div>
-        </div>
-
-        <div class="summary-grid" style="margin-top: 1.25rem;">
-            <div class="summary-stat">
-                <div class="label">Annual Take-Home</div>
-                <div class="value positive">${fmt(annualTakeHome)}</div>
-            </div>
-            <div class="summary-stat">
-                <div class="label">Annual Expenses</div>
-                <div class="value" style="color: var(--blue);">${fmt(annualExpenses)}</div>
-                <div class="sub">${fmt(monthlyExpenses)}/mo</div>
-            </div>
-            <div class="summary-stat">
-                <div class="label">Annual Surplus/Deficit</div>
-                <div class="value ${annualSurplus >= 0 ? 'positive' : 'negative'}">${fmt(annualSurplus)}</div>
-                <div class="sub">${annualSurplus >= 0 ? 'You can afford this budget ✓' : 'Expenses exceed take-home ⚠️'}</div>
-            </div>
-            <div class="summary-stat">
-                <div class="label">Monthly Budget Target</div>
-                <div class="value" style="color: var(--accent-light);">${fmt(monthlyBudgetAllowance)}</div>
-                <div class="sub">Spread annual take-home evenly</div>
-            </div>
-        </div>
-    `;
-}
-
-// ============================================================
-// 401(k) Front-Load Calculation
-// ============================================================
-function calc401kFrontload(empPerPaycheck, matchPerPaycheck, afterTaxPerPaycheck, grossPerPaycheck, paychecks, limits) {
-    if (empPerPaycheck <= 0 && afterTaxPerPaycheck <= 0) return null;
-
-    const LIMIT_EMP = limits.emp401k;
-    const LIMIT_TOTAL = limits.total401k;
-
-    let empCumulative = 0;
-    let matchCumulative = 0;
-    let afterTaxCumulative = 0;
-    let empMaxedAt = null;
-    let afterTaxMaxedAt = null;  // when after-tax stops (total limit hit or no room)
-    let totalMaxedAt = null;
-
-    for (let i = 1; i <= paychecks; i++) {
-        let empThisCheck = empPerPaycheck;
-        if (empCumulative + empThisCheck > LIMIT_EMP) {
-            empThisCheck = Math.max(0, LIMIT_EMP - empCumulative);
-        }
-        empCumulative += empThisCheck;
-
-        matchCumulative += matchPerPaycheck;
-
-        const totalSoFar = empCumulative + matchCumulative + afterTaxCumulative;
-        let afterTaxThis = afterTaxPerPaycheck;
-        if (totalSoFar + afterTaxThis > LIMIT_TOTAL) {
-            afterTaxThis = Math.max(0, LIMIT_TOTAL - totalSoFar);
-        }
-        afterTaxCumulative += afterTaxThis;
-
-        if (empMaxedAt === null && empCumulative >= LIMIT_EMP) {
-            empMaxedAt = i;
-        }
-        const grandTotal = empCumulative + matchCumulative + afterTaxCumulative;
-        if (afterTaxMaxedAt === null && afterTaxPerPaycheck > 0 && afterTaxThis < afterTaxPerPaycheck) {
-            afterTaxMaxedAt = i;
-        }
-        if (totalMaxedAt === null && grandTotal >= LIMIT_TOTAL) {
-            totalMaxedAt = i;
-            if (afterTaxMaxedAt === null && afterTaxPerPaycheck > 0) afterTaxMaxedAt = i;
-        }
-        if (totalMaxedAt !== null) break;
-    }
-
-    // Employer match annual: they keep contributing all year (not capped by 415c for this calc)
-    // But the match that counts toward 415c is limited
-    const matchAnnualUncapped = matchPerPaycheck * paychecks;
-    const empAnnualCapped = Math.min(empPerPaycheck * paychecks, LIMIT_EMP);
-
-    return {
-        empPerPaycheck,
-        matchPerPaycheck,
-        afterTaxPerPaycheck,
-        empCumulative,
-        matchCumulative: matchAnnualUncapped,
-        afterTaxCumulative,
-        totalContributed: Math.min(empCumulative + matchCumulative + afterTaxCumulative, LIMIT_TOTAL),
-        empMaxedAt,
-        afterTaxMaxedAt,
-        totalMaxedAt,
-        empAnnual: empAnnualCapped,
-        matchAnnual: matchAnnualUncapped,
-        afterTaxAnnual: afterTaxCumulative,
-        limitEmp: LIMIT_EMP,
-        limitTotal: LIMIT_TOTAL,
-    };
-}
-
-function render401kFrontload(data, grossPP, taxPP, hsaPP, addInsPP, otherPP, afterTaxPP, esppPP, legalPP, ltdPP, limits) {
-    const card = document.getElementById('frontloadCard');
-    const content = document.getElementById('frontloadContent');
-
-    if (!data || (data.empPerPaycheck <= 0 && data.afterTaxPerPaycheck <= 0)) {
-        card.style.display = 'none';
-        return;
-    }
-    card.style.display = '';
-
-    const paychecks = getPaychecks();
-
-    // Phase 1: During front-loading
-    const phase1_401k = data.empPerPaycheck;
-    const phase1_otherPreTax = hsaPP + addInsPP + otherPP;
-    const phase1_totalPreTax = phase1_401k + phase1_otherPreTax;
-    const phase1_postTax = afterTaxPP + esppPP + legalPP + ltdPP;
-    const phase1_takeHome = grossPP - phase1_totalPreTax - taxPP - phase1_postTax;
-
-    // Phase 2: After maxing out (no more 401k or after-tax 401k; ESPP/legal/LTD continue)
-    const phase2_totalPreTax = phase1_otherPreTax;
-    const phase2_postTax = esppPP + legalPP + ltdPP;
-    const phase2_takeHome = grossPP - phase2_totalPreTax - taxPP - phase2_postTax;
-
-    const takeHomeDiff = phase2_takeHome - phase1_takeHome;
-
-    // Determine which milestone comes first / matters
-    const empMaxPaycheck = data.empMaxedAt || 'N/A';
-    const totalMaxPaycheck = data.totalMaxedAt || 'N/A';
-
-    // Progress towards limits
-    const LIMIT_EMP = data.limitEmp;
-    const LIMIT_TOTAL = data.limitTotal;
-    const empProgress = Math.min(100, (data.empAnnual / LIMIT_EMP) * 100);
-    const totalAnnual = data.empAnnual + data.matchAnnual + data.afterTaxAnnual;
-    const totalProgress = Math.min(100, (totalAnnual / LIMIT_TOTAL) * 100);
-
-    const empMaxMonth = data.empMaxedAt ? getPaycheckMonth(data.empMaxedAt) : null;
-    const totalMaxMonth = data.totalMaxedAt ? getPaycheckMonth(data.totalMaxedAt) : null;
-    const afterTaxMaxMonth = data.afterTaxMaxedAt ? getPaycheckMonth(data.afterTaxMaxedAt) : null;
-
-    // Employer match: compute how much fits before 415c is hit
-    const matchRoom = Math.max(0, LIMIT_TOTAL - data.empAnnual - data.afterTaxAnnual);
-    const matchWillExceed = data.matchAnnual > matchRoom && data.afterTaxPerPaycheck > 0;
-
-    content.innerHTML = `
-        <!-- Individual Progress Bars -->
-        <div class="progress-tracker">
-            <div class="progress-label">
-                <span class="left">Employee Pre-Tax</span>
-                <span class="right">${fmt(data.empAnnual)} / ${fmt(LIMIT_EMP)}</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-inner pretax-bar" style="width: ${empProgress}%"></div>
-            </div>
-            <div class="progress-marker">${data.empMaxedAt
-                ? `✅ Maxed at paycheck #${data.empMaxedAt} (${empMaxMonth}) — ${fmt(data.empPerPaycheck)}/paycheck`
-                : `${empProgress.toFixed(0)}% — needs higher contribution to max out`}</div>
-        </div>
-
-        <div class="progress-tracker" style="margin-top: 0.8rem;">
-            <div class="progress-label">
-                <span class="left">Employer Match (50% of yours)</span>
-                <span class="right">${fmt(data.matchAnnual)}/year</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-inner match-bar" style="width: ${Math.min(100, (data.matchAnnual / LIMIT_TOTAL) * 100)}%"></div>
-            </div>
-            <div class="progress-marker">${fmt(data.matchPerPaycheck)}/paycheck · ${data.empMaxedAt
-                ? `Stops growing at paycheck #${data.empMaxedAt} (${empMaxMonth}) when your pre-tax maxes · Total: ${fmt(data.matchPerPaycheck * data.empMaxedAt)}`
-                : `${fmt(data.matchAnnual)}/year (grows as long as you contribute)`}</div>
-        </div>
-
-        ${data.afterTaxPerPaycheck > 0 ? `
-        <div class="progress-tracker" style="margin-top: 0.8rem;">
-            <div class="progress-label">
-                <span class="left">After-Tax (Mega Backdoor Roth)</span>
-                <span class="right">${fmt(data.afterTaxAnnual)}/year</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-inner aftertax-bar" style="width: ${Math.min(100, (data.afterTaxAnnual / LIMIT_TOTAL) * 100)}%"></div>
-            </div>
-            <div class="progress-marker">${data.afterTaxMaxedAt
-                ? `✅ 415(c) limit reached at paycheck #${data.afterTaxMaxedAt} (${afterTaxMaxMonth}) — after-tax stops · Total contributed: ${fmt(data.afterTaxAnnual)}`
-                : `${fmt(data.afterTaxPerPaycheck)}/paycheck · ${fmt(data.afterTaxAnnual)}/year — 415(c) limit not reached`}</div>
-        </div>
-        ` : ''}
-
-        <!-- Combined 415(c) Stacked Bar -->
-        <div class="progress-tracker" style="margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--border);">
-            <div class="progress-label">
-                <span class="left">Total 415(c) Limit</span>
-                <span class="right">${fmt(totalAnnual)} / ${fmt(LIMIT_TOTAL)}</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-stacked">
-                    <div class="segment segment-employee" style="width: ${(data.empAnnual / LIMIT_TOTAL) * 100}%"></div>
-                    <div class="segment segment-match" style="width: ${(data.matchAnnual / LIMIT_TOTAL) * 100}%"></div>
-                    ${data.afterTaxAnnual > 0 ? `<div class="segment segment-aftertax" style="width: ${(data.afterTaxAnnual / LIMIT_TOTAL) * 100}%"></div>` : ''}
-                </div>
-            </div>
-            <div class="legend">
-                <div class="legend-item"><div class="legend-dot" style="background: var(--accent);"></div> Employee ${fmt(data.empAnnual)}</div>
-                <div class="legend-item"><div class="legend-dot" style="background: var(--blue);"></div> Employer ${fmt(data.matchAnnual)}</div>
-                ${data.afterTaxAnnual > 0 ? `<div class="legend-item"><div class="legend-dot" style="background: var(--orange);"></div> After-Tax ${fmt(data.afterTaxAnnual)}</div>` : ''}
-            </div>
-            <div class="progress-marker">${data.totalMaxedAt ? `✅ Maxed at paycheck #${data.totalMaxedAt} (${totalMaxMonth})` : `${totalProgress.toFixed(0)}% of total limit`}</div>
-        </div>
-
-        <!-- Milestones -->
-        <div style="margin-top: 1.5rem;">
-            <h3 style="font-size: 0.9rem; color: var(--text-dim); margin-bottom: 0.5rem;">Front-Load Timeline</h3>
-            <div class="milestone-row">
-                <div class="milestone-icon ${data.empMaxedAt ? 'active' : 'pending'}">${data.empMaxedAt ? '✅' : '⏳'}</div>
-                <div class="milestone-text">
-                    <div class="primary">Employee Pre-Tax Max (${fmt(LIMIT_EMP)})</div>
-                    <div class="secondary">${data.empMaxedAt ? `Paycheck #${data.empMaxedAt} · ${empMaxMonth}` : 'Will not be reached at current rate'}</div>
-                </div>
-                <div class="milestone-value">${fmt(data.empPerPaycheck)}/check</div>
-            </div>
-            <div class="milestone-row">
-                <div class="milestone-icon ${data.empMaxedAt ? 'active' : 'pending'}">🏢</div>
-                <div class="milestone-text">
-                    <div class="primary">Employer Match Stops Growing</div>
-                    <div class="secondary">${data.empMaxedAt
-                        ? `Paycheck #${data.empMaxedAt} · ${empMaxMonth} · Match tied to your contribution — total: ${fmt(data.matchPerPaycheck * data.empMaxedAt)}`
-                        : 'Continues all year — ' + fmt(data.matchAnnual) + ' total'}</div>
-                </div>
-                <div class="milestone-value">${fmt(data.matchPerPaycheck)}/check</div>
-            </div>
-            ${data.afterTaxPerPaycheck > 0 ? `
-            <div class="milestone-row">
-                <div class="milestone-icon ${data.afterTaxMaxedAt ? 'active' : 'pending'}">${data.afterTaxMaxedAt ? '✅' : '⏳'}</div>
-                <div class="milestone-text">
-                    <div class="primary">After-Tax Contributions Stop</div>
-                    <div class="secondary">${data.afterTaxMaxedAt
-                        ? `Paycheck #${data.afterTaxMaxedAt} · ${afterTaxMaxMonth} · 415(c) limit reached — total after-tax: ${fmt(data.afterTaxAnnual)}`
-                        : '415(c) limit not reached — contributing ' + fmt(data.afterTaxAnnual) + '/year'}</div>
-                </div>
-                <div class="milestone-value">${fmt(data.afterTaxPerPaycheck)}/check</div>
-            </div>
-            ` : ''}
-            <div class="milestone-row">
-                <div class="milestone-icon ${data.totalMaxedAt ? 'active' : 'pending'}">${data.totalMaxedAt ? '🎉' : '⏳'}</div>
-                <div class="milestone-text">
-                    <div class="primary">Total 415(c) Maxed (${fmt(LIMIT_TOTAL)})</div>
-                    <div class="secondary">${data.totalMaxedAt
-                        ? `Paycheck #${data.totalMaxedAt} · ${totalMaxMonth} · All 401(k) contributions complete for the year`
-                        : `${totalProgress.toFixed(0)}% — not reached at current rates`}</div>
-                </div>
-                <div class="milestone-value">${fmt(totalAnnual)}/year</div>
-            </div>
-        </div>
-
-        <!-- Phase Comparison -->
-        <div style="margin-top: 1.5rem;">
-            <h3 style="font-size: 0.9rem; color: var(--text-dim); margin-bottom: 0.75rem;">Paycheck Comparison: Front-Loading vs. After Max-Out</h3>
-            <div class="frontload-timeline">
-                <div class="phase-card">
-                    <div class="phase-title">⚡ During Front-Loading ${data.empMaxedAt || data.totalMaxedAt ? '(Paychecks 1–' + (data.totalMaxedAt || data.empMaxedAt) + ')' : '(All Year)'}</div>
-                    <div class="phase-amount" style="color: var(--accent-light);">${fmt(phase1_takeHome)}</div>
-                    <div class="phase-detail">take-home per paycheck</div>
-                    <div class="phase-detail" style="margin-top: 0.5rem;">
-                        401(k): ${fmt(phase1_401k)}${afterTaxPP > 0 ? ' + ' + fmt(afterTaxPP) + ' after-tax' : ''}<br>
-                        Other deductions: ${fmt(phase1_otherPreTax)}<br>
-                        Taxes: ${fmt(taxPP)}
-                    </div>
-                </div>
-                <div class="phase-card phase-after">
-                    <div class="phase-title">🎉 After Max-Out ${data.empMaxedAt || data.totalMaxedAt ? '(Paychecks ' + ((data.totalMaxedAt || data.empMaxedAt) + 1) + '–24)' : '(N/A)'}</div>
-                    <div class="phase-amount" style="color: var(--green);">${fmt(phase2_takeHome)}</div>
-                    <div class="phase-detail">take-home per paycheck</div>
-                    <div class="phase-detail" style="margin-top: 0.5rem;">
-                        401(k): $0.00 (maxed)<br>
-                        Other deductions: ${fmt(phase1_otherPreTax)}<br>
-                        Taxes: ${fmt(taxPP)}<br>
-                        <strong style="color: var(--green);">+${fmt(takeHomeDiff)} more per paycheck</strong>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-}
-
-function renderHsaTracker(hsaPerPaycheck, hsaEmployerAnnual, paychecks, limits) {
-    const card = document.getElementById('hsaTrackerCard');
-    const content = document.getElementById('hsaTrackerContent');
-
-    if (hsaPerPaycheck <= 0 && hsaEmployerAnnual <= 0) {
-        card.style.display = 'none';
-        return;
-    }
-    card.style.display = '';
-
-    const limit = limits.hsa;
-    const annualEmployee = hsaPerPaycheck * paychecks;
-    const annualTotal = annualEmployee + hsaEmployerAnnual;
-    const empProgress = Math.min(100, (annualEmployee / limit) * 100);
-    const totalProgress = Math.min(100, (annualTotal / limit) * 100);
-    const willMax = annualTotal >= limit;
-
-    // Employer deposits $250 in Jan (paycheck 1) and $250 in Jul (paycheck 13)
-    const empDeposit = hsaEmployerAnnual / 2;
-
-    // Simulate paycheck-by-paycheck to find max-out date
-    let maxedAt = null;
-    let cumulative = 0;
-    for (let i = 1; i <= paychecks; i++) {
-        cumulative += hsaPerPaycheck;
-        // Employer deposits: paycheck 1 (Jan 15) and paycheck 13 (Jul 15)
-        if (i === 1 || i === 13) cumulative += empDeposit;
-        if (cumulative >= limit) {
-            maxedAt = i;
-            break;
-        }
-    }
-
-    const maxMonth = maxedAt ? getPaycheckMonth(maxedAt) : null;
-    const remaining = Math.max(0, limit - annualTotal);
-
-    content.innerHTML = `
-        <div class="progress-tracker">
-            <div class="progress-label">
-                <span class="left">Your Contributions</span>
-                <span class="right">${fmt(annualEmployee)}/year</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-inner pretax-bar" style="width: ${empProgress}%"></div>
-            </div>
-            <div class="progress-marker">${fmt(hsaPerPaycheck)}/paycheck × 24</div>
-        </div>
-
-        ${hsaEmployerAnnual > 0 ? `
-        <div class="progress-tracker" style="margin-top: 0.8rem;">
-            <div class="progress-label">
-                <span class="left">Employer Contribution</span>
-                <span class="right">${fmt(hsaEmployerAnnual)}/year</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-inner match-bar" style="width: ${Math.min(100, (hsaEmployerAnnual / limit) * 100)}%"></div>
-            </div>
-            <div class="progress-marker">${fmt(empDeposit)} in January + ${fmt(empDeposit)} in July</div>
-        </div>
-        ` : ''}
-
-        <div class="progress-tracker" style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border);">
-            <div class="progress-label">
-                <span class="left">Total vs. Annual Limit</span>
-                <span class="right">${fmt(Math.min(annualTotal, limit))} / ${fmt(limit)}</span>
-            </div>
-            <div class="progress-bar-outer">
-                <div class="progress-bar-stacked">
-                    <div class="segment segment-employee" style="width: ${(Math.min(annualEmployee, limit) / limit) * 100}%"></div>
-                    ${hsaEmployerAnnual > 0 ? `<div class="segment segment-match" style="width: ${(Math.min(hsaEmployerAnnual, limit - annualEmployee) / limit) * 100}%"></div>` : ''}
-                </div>
-            </div>
-            <div class="legend">
-                <div class="legend-item"><div class="legend-dot" style="background: var(--accent);"></div> You ${fmt(annualEmployee)}</div>
-                ${hsaEmployerAnnual > 0 ? `<div class="legend-item"><div class="legend-dot" style="background: var(--blue);"></div> Employer ${fmt(hsaEmployerAnnual)}</div>` : ''}
-            </div>
-            <div class="progress-marker">
-                ${willMax
-                    ? `✅ Maxed at paycheck #${maxedAt} (${maxMonth}) — FICA savings: ${fmt(annualEmployee * 0.0765)}`
-                    : `${totalProgress.toFixed(0)}% — ${fmt(remaining)} remaining · increase to ${fmt((limit - hsaEmployerAnnual) / paychecks)}/paycheck to max`}
-            </div>
-        </div>
-    `;
-}
-
-// ============================================================
-// 401(k) Max-Out Projection
-// ============================================================
-function renderProjection(empPct, afterTaxPct, matchPct, limits) {
-    const paychecks = getPaychecks();
-    const card = document.getElementById('projectionCard');
-    const content = document.getElementById('projectionContent');
-
-    if (empPct <= 0) {
-        card.style.display = 'none';
-        return;
-    }
-    card.style.display = '';
-
-    const LIMIT_EMP = limits.emp401k;
-    const LIMIT_TOTAL = limits.total401k;
-    const targets = [4, 6, 8, 10, 12];
-
-    // For each target paycheck count, calculate:
-    // Employee pre-tax max: salary needed so empPct% * (salary/24) * targetChecks >= LIMIT_EMP
-    // → salary >= LIMIT_EMP * paychecks / (empPct/100 * targetChecks)
-    //
-    // Total 415(c) max: need emp + match + afterTax to hit LIMIT_TOTAL in targetChecks
-    // emp contribution = min(empPct% * grossPP * checks, LIMIT_EMP)
-    // match = matchPct% of emp contribution
-    // afterTax fills the rest up to LIMIT_TOTAL
-    // → We need afterTaxPct% * grossPP * checks >= LIMIT_TOTAL - emp - match
-    // → Solve for salary
-
-    let rows = '';
-    for (const t of targets) {
-        // Salary to max employee pre-tax in t paychecks
-        const salaryForEmp = (LIMIT_EMP * paychecks) / (empPct / 100 * t);
-        const grossPP_emp = salaryForEmp / paychecks;
-        const empPerCheck_emp = grossPP_emp * (empPct / 100);
-
-        // At that salary, what's the total 415(c)?
-        const empTotal = Math.min(empPerCheck_emp * t, LIMIT_EMP);
-        const matchTotal = empTotal * (matchPct / 100);
-
-        let salaryForTotal = null;
-        let totalNote = '';
-        if (afterTaxPct > 0) {
-            // How much after-tax space is needed?
-            const afterTaxNeeded = LIMIT_TOTAL - LIMIT_EMP - (LIMIT_EMP * matchPct / 100);
-            // afterTaxPct% * (salary/24) * t >= afterTaxNeeded
-            // But also, match grows with salary. Let's solve iteratively:
-            // At salary S: emp = min(empPct% * S/24 * t, LIMIT_EMP)
-            //              match = emp * matchPct%
-            //              afterTax = afterTaxPct% * S/24 * t
-            //              total = emp + match + afterTax >= LIMIT_TOTAL
-            // If emp is capped at LIMIT_EMP (which it is at salaryForEmp):
-            //   LIMIT_EMP + LIMIT_EMP * matchPct/100 + afterTaxPct/100 * S/24 * t >= LIMIT_TOTAL
-            //   afterTaxPct/100 * S/24 * t >= LIMIT_TOTAL - LIMIT_EMP * (1 + matchPct/100)
-            const afterTaxTarget = LIMIT_TOTAL - LIMIT_EMP * (1 + matchPct / 100);
-            if (afterTaxTarget > 0) {
-                const salaryForAT = (afterTaxTarget * paychecks) / (afterTaxPct / 100 * t);
-                salaryForTotal = Math.max(salaryForEmp, salaryForAT);
-            } else {
-                // Employer match alone fills the gap
-                salaryForTotal = salaryForEmp;
-            }
-        }
-
-        const month = getPaycheckMonth(t);
-        rows += `
-            <tr>
-                <td style="padding: 0.5rem 0.75rem; font-weight: 500;">${t} checks <span style="color:var(--text-dim); font-weight:400;">(${month})</span></td>
-                <td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 600; color: var(--accent-light);">${fmt(salaryForEmp)}</td>
-                <td style="padding: 0.5rem 0.75rem; text-align: right; color: var(--text-dim);">${((empPct / 100) * 100).toFixed(0)}% × ${fmt(salaryForEmp / paychecks)}</td>
-                ${afterTaxPct > 0 ? `<td style="padding: 0.5rem 0.75rem; text-align: right; font-weight: 600; color: var(--green);">${salaryForTotal ? fmt(salaryForTotal) : '—'}</td>` : ''}
-            </tr>`;
-    }
-
-    content.innerHTML = `
-        <p style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 1rem;">
-            At your current <strong>${empPct}%</strong> employee contribution${afterTaxPct > 0 ? ` and <strong>${afterTaxPct}%</strong> after-tax` : ''}, here's the salary needed to max out:
-        </p>
-        <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-                <thead>
-                    <tr style="border-bottom: 2px solid var(--border);">
-                        <th style="padding: 0.5rem 0.75rem; text-align: left; color: var(--text-dim); font-weight: 600;">Target</th>
-                        <th style="padding: 0.5rem 0.75rem; text-align: right; color: var(--text-dim); font-weight: 600;">Salary for Pre-Tax Max (${fmt(LIMIT_EMP)})</th>
-                        <th style="padding: 0.5rem 0.75rem; text-align: right; color: var(--text-dim); font-weight: 600;">Per Paycheck</th>
-                        ${afterTaxPct > 0 ? `<th style="padding: 0.5rem 0.75rem; text-align: right; color: var(--text-dim); font-weight: 600;">Salary for 415(c) Max (${fmt(LIMIT_TOTAL)})</th>` : ''}
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rows}
-                </tbody>
-            </table>
-        </div>
-        <p style="font-size: 0.78rem; color: var(--text-dim); margin-top: 0.75rem;">
-            💡 To max employee pre-tax in ≤8 paychecks (${getPaycheckMonth(8)}), you'd need ≥ <strong>${fmt((LIMIT_EMP * paychecks) / (empPct / 100 * 8))}</strong>/year at ${empPct}% contribution.
-        </p>
-    `;
-}
-
-function getPaycheckMonth(paycheckNum) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const lastDay = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    const freq = getPaychecks();
-
-    if (freq === 24) {
-        // Semi-monthly: 15th and last day
-        const monthIdx = Math.floor((paycheckNum - 1) / 2);
-        const isEnd = (paycheckNum % 2 === 0);
-        const m = Math.min(monthIdx, 11);
-        return `${months[m]} ${isEnd ? lastDay[m] : 15}`;
-    } else if (freq === 12) {
-        // Monthly: last day of month
-        const m = Math.min(paycheckNum - 1, 11);
-        return `${months[m]} ${lastDay[m]}`;
-    } else if (freq === 26) {
-        // Biweekly: every 14 days starting Jan 10
-        const dayOfYear = (paycheckNum - 1) * 14 + 10;
-        let remaining = dayOfYear;
-        for (let m = 0; m < 12; m++) {
-            if (remaining <= lastDay[m]) return `${months[m]} ${remaining}`;
-            remaining -= lastDay[m];
-        }
-        return 'Dec 31';
-    } else {
-        // Weekly: every 7 days starting Jan 3
-        const dayOfYear = (paycheckNum - 1) * 7 + 3;
-        let remaining = dayOfYear;
-        for (let m = 0; m < 12; m++) {
-            if (remaining <= lastDay[m]) return `${months[m]} ${remaining}`;
-            remaining -= lastDay[m];
-        }
-        return 'Dec 31';
-    }
-}
-
-// ============================================================
-// Init
-// ============================================================
-initStateDropdown();
-initYearDropdown();
-initBudgetItems();
-calculate();
-fetchLimits(); // Async: fetch latest limits.json, update if available
-
-// ============================================================
-// Debt Payoff Planner
-// ============================================================
-let debtCounter = 0;
-
-function addDebt() {
-    const list = document.getElementById('debtList');
-    const id = `debt-${++debtCounter}`;
-    const div = document.createElement('div');
-    div.className = 'debt-item';
-    div.id = id;
-    div.innerHTML = `
-        <input type="text" placeholder="Name" oninput="analyzeDebt();" />
-        <select onchange="analyzeDebt();" style="padding:0.5rem;">
-            <option value="credit_card">Credit Card</option>
-            <option value="student_loan">Student Loan</option>
-            <option value="car_loan">Car Loan</option>
-            <option value="personal_loan">Personal Loan</option>
-            <option value="legal_fees">Legal Fees</option>
-            <option value="medical">Medical</option>
-            <option value="other">Other</option>
-        </select>
-        <input type="text" placeholder="Balance" oninput="handleCurrencyInput(this); analyzeDebt();" />
-        <input type="text" placeholder="APR %" oninput="analyzeDebt();" />
-        <input type="text" placeholder="Min Pay" oninput="handleCurrencyInput(this); analyzeDebt();" />
-        <input type="month" onchange="analyzeDebt();" title="Target payoff date" />
-        <button class="btn-remove" onclick="document.getElementById('${id}').remove(); analyzeDebt();" title="Remove">×</button>
-    `;
-    list.appendChild(div);
-
-    if (debtCounter === 1) {
-        const header = document.createElement('div');
-        header.className = 'debt-item';
-        header.id = 'debt-header';
-        header.style.cssText = 'font-size:0.7rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; font-weight:600;';
-        header.innerHTML = '<span>Name</span><span>Type</span><span>Balance</span><span>APR %</span><span>Min Pay</span><span>Pay Off By</span><span></span>';
-        list.insertBefore(header, list.firstChild);
-    }
-}
-
-function getDebts() {
-    const debts = [];
-    document.getElementById('debtList').querySelectorAll('.debt-item:not(#debt-header)').forEach(row => {
-        const inputs = row.querySelectorAll('input');
-        const selects = row.querySelectorAll('select');
-        const name = inputs[0].value || 'Unnamed';
-        const type = selects[0]?.value || 'other';
-        const balance = parseCurrency(inputs[1].value);
-        const rate = parseFloat(inputs[2].value) || 0;
-        const minPay = parseCurrency(inputs[3].value);
-        const targetDate = inputs[4]?.value || '';
-        let targetMonths = null;
-        if (targetDate) {
-            const [ty, tm] = targetDate.split('-').map(Number);
-            const now = new Date();
-            targetMonths = (ty - now.getFullYear()) * 12 + (tm - (now.getMonth() + 1));
-            if (targetMonths < 1) targetMonths = 1;
-        }
-        if (balance > 0) debts.push({ name, type, balance, rate: rate / 100, minPay, targetDate, targetMonths });
-    });
-    return debts;
-}
-
-function analyzeDebt() {
-    const debts = getDebts();
-    const el = document.getElementById('debtAnalysis');
-
-    if (debts.length === 0) {
-        el.innerHTML = '';
-        return;
-    }
-
-    // Get annual surplus from cash flow (same calculation as renderCashFlow)
-    const paychecks = getPaychecks();
-    const salary = parseCurrency(document.getElementById('annualSalary').value);
-    if (salary <= 0) {
-        el.innerHTML = '<p style="color:var(--text-dim); font-size:0.85rem;">Enter your salary above to see payoff analysis.</p>';
-        return;
-    }
-
-    const gross = salary / paychecks;
-    const emp401kPct = parseFloat(document.getElementById('contrib401k').value) || 0;
-    const matchPct = parseFloat(document.getElementById('employerMatch').value) || 0;
-    const afterTaxPct = parseFloat(document.getElementById('afterTax401k').value) || 0;
-    const esppPct = parseFloat(document.getElementById('espp').value) || 0;
-    const hsaPP = parseCurrency(document.getElementById('hsaPerPaycheck').value);
-    const addInsPP = parseCurrency(document.getElementById('addInsurance').value);
-    const otherPrePP = parseCurrency(document.getElementById('otherPreTax').value);
-    const legalPP = parseCurrency(document.getElementById('legalPlan').value);
-    const ltdPP = parseCurrency(document.getElementById('ltdOffset').value);
-    const w4Extra = parseCurrency(document.getElementById('w4Extra').value);
-    const filingStatus = document.getElementById('filingStatus').value;
-    const stateCode = document.getElementById('state').value;
-    const limits = getLimits();
-
-    const emp401k = gross * (emp401kPct / 100);
-    const matchAmt = emp401k * (matchPct / 100);
-    const afterTax = gross * (afterTaxPct / 100);
-    const espp = gross * (esppPct / 100);
-
-    const preTaxPP = emp401k + hsaPP + addInsPP + otherPrePP;
-    const preTaxAnnual = preTaxPP * paychecks;
-    const fedTaxPP = calcFederalTax(Math.max(0, salary - preTaxAnnual - STANDARD_DEDUCTION[filingStatus]), filingStatus) / paychecks + w4Extra;
-    const ficaW = Math.max(0, salary - hsaPP * paychecks);
-    const fica = calcFICA(ficaW, limits.ssWageBase);
-    const taxesPP = fedTaxPP + fica.ss / paychecks + fica.medicare / paychecks + calcStateTax(Math.max(0, salary - preTaxAnnual), stateCode) / paychecks + (STATE_TAXES[stateCode]?.waCares || 0) * gross;
-
-    // Simulate annual take-home
-    let empCum = 0, matchCum = 0, atCum = 0, annualTH = 0;
-    for (let i = 1; i <= paychecks; i++) {
-        let e = emp401k; if (empCum + e > limits.emp401k) e = Math.max(0, limits.emp401k - empCum); empCum += e;
-        const m = e > 0 ? matchAmt : 0; matchCum += m;
-        const sp = limits.total401k - empCum - matchCum - atCum;
-        let at = Math.min(afterTax, Math.max(0, sp)); atCum += at;
-        annualTH += gross - (e + hsaPP + addInsPP + otherPrePP) - taxesPP - (at + espp + legalPP + ltdPP);
-    }
-
-    const monthlyExpenses = getCategoryTotal('bills') + getCategoryTotal('spending') + getCategoryTotal('savings');
-    const annualExpenses = monthlyExpenses * 12;
-    const annualSurplus = annualTH - annualExpenses;
-    const monthlySurplus = annualSurplus / 12;
-
-    const totalDebt = debts.reduce((s, d) => s + d.balance, 0);
-    const totalMinPayments = debts.reduce((s, d) => s + d.minPay, 0);
-
-    // Simulate payoff with a given strategy
-    function simulatePayoff(debtsIn, extraMonthly, strategy) {
-        let remaining = debtsIn.map(d => ({ ...d, bal: d.balance }));
-        let months = 0;
-        let totalInterest = 0;
-        const maxMonths = 360;
-
-        // Sort by strategy
-        if (strategy === 'avalanche') remaining.sort((a, b) => b.rate - a.rate);
-        else remaining.sort((a, b) => a.bal - b.bal);
-
-        const order = remaining.map(d => d.name);
-
-        while (remaining.length > 0 && months < maxMonths) {
-            months++;
-            let extra = extraMonthly;
-
-            // Apply interest
-            remaining.forEach(d => {
-                const interest = d.bal * (d.rate / 12);
-                d.bal += interest;
-                totalInterest += interest;
-            });
-
-            // Pay minimums first
-            remaining.forEach(d => {
-                const pay = Math.min(d.minPay, d.bal);
-                d.bal -= pay;
-            });
-
-            // Apply extra to target debt
-            for (let i = 0; i < remaining.length && extra > 0; i++) {
-                const pay = Math.min(extra, remaining[i].bal);
-                remaining[i].bal -= pay;
-                extra -= pay;
-            }
-
-            remaining = remaining.filter(d => d.bal > 0.01);
-        }
-
-        return { months, totalInterest, order };
-    }
-
-    if (monthlySurplus <= 0) {
-        el.innerHTML = `
-            <div style="background: rgba(225,112,85,0.15); color: var(--red); padding: 1rem; border-radius: 10px; font-size: 0.85rem;">
-                ⚠️ <strong>No surplus available for debt payoff.</strong> Your annual expenses (${fmt(annualExpenses)}) exceed your blended take-home (${fmt(annualTH)}). 
-                Reduce expenses by ${fmt(Math.abs(annualSurplus))}/year to free up debt payment capacity.
-            </div>
-        `;
-        return;
-    }
-
-    const extraForDebt = Math.max(0, monthlySurplus - totalMinPayments) + totalMinPayments;
-
-    const avalanche = simulatePayoff(debts, monthlySurplus, 'avalanche');
-    const snowball = simulatePayoff(debts, monthlySurplus, 'snowball');
-    const minOnly = simulatePayoff(debts, 0, 'avalanche');
-
-    function monthsToYM(m) {
-        const y = Math.floor(m / 12);
-        const mo = m % 12;
-        return y > 0 ? `${y}y ${mo}m` : `${mo} months`;
-    }
-
-    // Calculate required monthly payment for each debt with a target date
-    function calcRequiredPayment(balance, rate, months) {
-        if (months <= 0) return balance;
-        if (rate === 0) return balance / months;
-        const r = rate / 12;
-        return balance * (r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
-    }
-
-    const targetPlans = debts.filter(d => d.targetMonths).map(d => {
-        const reqPay = calcRequiredPayment(d.balance, d.rate, d.targetMonths);
-        const totalPaid = reqPay * d.targetMonths;
-        const totalInterest = totalPaid - d.balance;
-        const feasible = reqPay <= monthlySurplus;
-        return { ...d, reqPay, totalPaid, totalInterest, feasible };
-    });
-
-    const totalReqForTargets = targetPlans.reduce((s, p) => s + p.reqPay, 0);
-
-    // Build per-debt payment plan HTML
-    const planHTML = targetPlans.length > 0 ? `
-        <div style="margin-top: 1.25rem;">
-            <h3 style="font-size: 0.95rem; color: var(--text-dim); margin-bottom: 0.75rem;">📅 Target Payoff Plans</h3>
-            ${targetPlans.map(p => `
-                <div class="debt-strategy" style="border-left: 4px solid ${p.feasible ? 'var(--green)' : 'var(--red)'}; margin-bottom: 0.5rem;">
-                    <div class="ds-title">${p.name} <span style="color:var(--text-dim); font-weight:400;">· ${p.type.replace(/_/g, ' ')} · Pay off by ${p.targetDate}</span></div>
-                    <div class="ds-row"><span class="ds-label">Balance</span><span class="ds-value">${fmt(p.balance)}</span></div>
-                    <div class="ds-row"><span class="ds-label">APR</span><span class="ds-value">${(p.rate * 100).toFixed(1)}%</span></div>
-                    <div class="ds-row"><span class="ds-label">Required Monthly Payment</span><span class="ds-value" style="color: ${p.feasible ? 'var(--green)' : 'var(--red)'};">${fmt(p.reqPay)}/mo</span></div>
-                    <div class="ds-row"><span class="ds-label">Total Interest</span><span class="ds-value negative">${fmt(p.totalInterest)}</span></div>
-                    <div class="ds-row"><span class="ds-label">Total Paid</span><span class="ds-value">${fmt(p.totalPaid)}</span></div>
-                    <div class="ds-row"><span class="ds-label">Timeline</span><span class="ds-value">${monthsToYM(p.targetMonths)}</span></div>
-                    ${!p.feasible ? '<div style="color:var(--red); font-size:0.8rem; margin-top:0.4rem;">⚠️ Required payment exceeds your monthly surplus</div>' : '<div style="color:var(--green); font-size:0.8rem; margin-top:0.4rem;">✅ Feasible within your surplus</div>'}
-                </div>
-            `).join('')}
-            <div class="summary-grid" style="margin-top: 0.5rem;">
-                <div class="summary-stat">
-                    <div class="label">Total Required for Targets</div>
-                    <div class="value ${totalReqForTargets <= monthlySurplus ? 'positive' : 'negative'}">${fmt(totalReqForTargets)}/mo</div>
-                    <div class="sub">${totalReqForTargets <= monthlySurplus ? 'Fits within your surplus ✓' : 'Exceeds surplus by ' + fmt(totalReqForTargets - monthlySurplus) + '/mo ⚠️'}</div>
-                </div>
-                <div class="summary-stat">
-                    <div class="label">Surplus After Targets</div>
-                    <div class="value ${monthlySurplus - totalReqForTargets >= 0 ? 'positive' : 'negative'}">${fmt(monthlySurplus - totalReqForTargets)}/mo</div>
-                </div>
-            </div>
-        </div>
-    ` : '';
-
-    el.innerHTML = `
-        <div class="summary-grid" style="margin-bottom: 1rem;">
-            <div class="summary-stat">
-                <div class="label">Total Debt</div>
-                <div class="value negative">${fmt(totalDebt)}</div>
-            </div>
-            <div class="summary-stat">
-                <div class="label">Monthly Surplus</div>
-                <div class="value positive">${fmt(monthlySurplus)}</div>
-                <div class="sub">From annual cash flow</div>
-            </div>
-            <div class="summary-stat">
-                <div class="label">Min Payments</div>
-                <div class="value" style="color: var(--orange);">${fmt(totalMinPayments)}/mo</div>
-            </div>
-            <div class="summary-stat">
-                <div class="label">Available for Debt</div>
-                <div class="value" style="color: var(--accent-light);">${fmt(monthlySurplus)}/mo</div>
-                <div class="sub">Surplus applied to debt</div>
-            </div>
-        </div>
-
-        ${planHTML}
-
-        <h3 style="font-size: 0.95rem; color: var(--text-dim); margin: 1.25rem 0 0.75rem;">🔄 Strategy Comparison (using full surplus)</h3>
-        <div class="grid-2">
-            <div class="debt-strategy" style="border-left: 4px solid var(--green);">
-                <div class="ds-title" style="color: var(--green);">🏔️ Avalanche (Highest Interest First)</div>
-                <div class="ds-row"><span class="ds-label">Payoff Time</span><span class="ds-value">${monthsToYM(avalanche.months)}</span></div>
-                <div class="ds-row"><span class="ds-label">Total Interest Paid</span><span class="ds-value negative">${fmt(avalanche.totalInterest)}</span></div>
-                <div class="ds-row"><span class="ds-label">Interest Saved vs Min-Only</span><span class="ds-value positive">${fmt(minOnly.totalInterest - avalanche.totalInterest)}</span></div>
-                <div class="debt-order-list">
-                    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:0.25rem;">Payment order:</div>
-                    ${avalanche.order.map((n, i) => `<div class="debt-order-item"><span class="debt-order-num">${i + 1}</span>${n}</div>`).join('')}
-                </div>
-            </div>
-
-            <div class="debt-strategy" style="border-left: 4px solid var(--blue);">
-                <div class="ds-title" style="color: var(--blue);">⛄ Snowball (Smallest Balance First)</div>
-                <div class="ds-row"><span class="ds-label">Payoff Time</span><span class="ds-value">${monthsToYM(snowball.months)}</span></div>
-                <div class="ds-row"><span class="ds-label">Total Interest Paid</span><span class="ds-value negative">${fmt(snowball.totalInterest)}</span></div>
-                <div class="ds-row"><span class="ds-label">Interest Saved vs Min-Only</span><span class="ds-value positive">${fmt(minOnly.totalInterest - snowball.totalInterest)}</span></div>
-                <div class="debt-order-list">
-                    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:0.25rem;">Payment order:</div>
-                    ${snowball.order.map((n, i) => `<div class="debt-order-item"><span class="debt-order-num">${i + 1}</span>${n}</div>`).join('')}
-                </div>
-            </div>
-        </div>
-
-        <div style="background: var(--surface2); border-radius: 10px; padding: 1rem; margin-top: 0.75rem; font-size: 0.82rem; color: var(--text-dim);">
-            💡 <strong>Minimum payments only:</strong> ${monthsToYM(minOnly.months)} · ${fmt(minOnly.totalInterest)} in interest.
-            By applying your ${fmt(monthlySurplus)}/mo surplus, you save <strong style="color:var(--green);">${fmt(minOnly.totalInterest - avalanche.totalInterest)}</strong> in interest (avalanche) and pay off 
-            <strong style="color:var(--green);">${monthsToYM(minOnly.months - avalanche.months)}</strong> faster.
-        </div>
-    `;
-}
-
-// ============================================================
-// Export to Excel (ExcelJS — with full styling)
-// ============================================================
-async function exportToExcel() {
-    const statusEl = document.getElementById('exportStatus');
-    const sheetName = document.getElementById('sheetName').value.trim() || ('Budget ' + new Date().toLocaleDateString());
-    const fileInput = document.getElementById('excelUpload');
-
-    if (typeof ExcelJS === 'undefined') {
-        statusEl.innerHTML = '<span style="color:var(--red);">⚠️ ExcelJS library not loaded. Check internet connection.</span>';
-        return;
-    }
-    statusEl.textContent = 'Generating...';
-
-    try {
-        let wb;
-        if (fileInput.files.length > 0) {
-            const data = await fileInput.files[0].arrayBuffer();
-            wb = new ExcelJS.Workbook();
-            await wb.xlsx.load(data);
-        } else {
-            wb = new ExcelJS.Workbook();
-        }
-
-        // Gather values
-        const salary = parseCurrency(document.getElementById('annualSalary').value);
-        const gross = salary / paychecks;
-        const filing = document.getElementById('filingStatus').value;
-        const state = document.getElementById('state').value;
-        const stateName = STATE_TAXES[state]?.name || state;
-        const lim = getLimits();
-        const paychecks = getPaychecks();
-
-        const emp401kPct = parseFloat(document.getElementById('contrib401k').value) || 0;
-        const matchPct = parseFloat(document.getElementById('employerMatch').value) || 0;
-        const afterTaxPct = parseFloat(document.getElementById('afterTax401k').value) || 0;
-        const esppPct = parseFloat(document.getElementById('espp').value) || 0;
-        const hsa = parseCurrency(document.getElementById('hsaPerPaycheck').value);
-        const hsaEr = parseCurrency(document.getElementById('hsaEmployer').value);
-        const addIns = parseCurrency(document.getElementById('addInsurance').value);
-        const otherPre = parseCurrency(document.getElementById('otherPreTax').value);
-        const legal = parseCurrency(document.getElementById('legalPlan').value);
-        const ltd = parseCurrency(document.getElementById('ltdOffset').value);
-        const w4Extra = parseCurrency(document.getElementById('w4Extra').value);
-
-        const emp401k = gross * (emp401kPct / 100);
-        const matchAmt = emp401k * (matchPct / 100);
-        const afterTax = gross * (afterTaxPct / 100);
-        const espp = gross * (esppPct / 100);
-        const preTaxPP = emp401k + hsa + addIns + otherPre;
-        const postTaxPP = afterTax + espp + legal + ltd;
-        const preTaxAnnual = preTaxPP * paychecks;
-        const stdDed = STANDARD_DEDUCTION[filing];
-        const fedTax = calcFederalTax(Math.max(0, salary - preTaxAnnual - stdDed), filing) / paychecks + w4Extra;
-        const ficaW = Math.max(0, salary - hsa * paychecks);
-        const fica = calcFICA(ficaW, lim.ssWageBase);
-        const ssTax = fica.ss / paychecks;
-        const medTax = fica.medicare / paychecks;
-        const sTax = calcStateTax(Math.max(0, salary - preTaxAnnual), state) / 24;
-        const waCares = (STATE_TAXES[state]?.waCares || 0) * gross;
-        const totalTaxPP = fedTax + ssTax + medTax + sTax + waCares;
-
-        function getItems(cat) {
-            const items = [];
-            document.getElementById(cat + 'List').querySelectorAll('.list-item').forEach(row => {
-                const inputs = row.querySelectorAll('input');
-                const name = inputs[0].value || '';
-                const amt = parseCurrency(inputs[1].value);
-                if (name || amt > 0) items.push([name, amt]);
-            });
-            return items;
-        }
-        const bills = getItems('bills');
-        const spending = getItems('spending');
-        const savings = getItems('savings');
-        const R = (n) => parseFloat(n.toFixed(2));
-
-        // ===== Styles =====
-        const purple = { argb: 'FF6C5CE7' };
-        const darkBg = { argb: 'FF1a1d27' };
-        const surfaceBg = { argb: 'FF232735' };
-        const greenBg = { argb: 'FF00B894' };
-        const redBg = { argb: 'FFE17055' };
-        const orangeBg = { argb: 'FFFDCB6E' };
-        const blueBg = { argb: 'FF74B9FF' };
-        const accentBg = { argb: 'FF6C5CE7' };
-        const white = { argb: 'FFFFFFFF' };
-        const lightGray = { argb: 'FFF5F5F5' };
-        const medGray = { argb: 'FFE0E0E0' };
-        const darkText = { argb: 'FF2D3436' };
-        const dimText = { argb: 'FF636E72' };
-
-        const CF = '"$"#,##0.00';
-        const PF = '0.0%';
-        const thinBorder = { style: 'thin', color: { argb: 'FFD0D0D0' } };
-        const borders = { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder };
-
-        const ws = wb.addWorksheet(getUniqueName(wb, sheetName));
-
-        // Column widths
-        ws.columns = [
-            { width: 28 }, // A
-            { width: 16 }, // B: Amount
-            { width: 16 }, // C: Running Semi-Monthly
-            { width: 16 }, // D: Running Monthly
-            { width: 3 },  // E: spacer
-            { width: 28 }, // F
-            { width: 16 }, // G
-            { width: 14 }, // H
-            { width: 14 }, // I
-        ];
-
-        // ===== TITLE ROW =====
-        ws.mergeCells('A1:D1');
-        const titleCell = ws.getCell('A1');
-        titleCell.value = '💰 Budget — ' + sheetName;
-        titleCell.font = { bold: true, size: 16, color: white };
-        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: accentBg };
-        titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-        ws.getRow(1).height = 36;
-
-        ws.mergeCells('F1:I1');
-        const titleCell2 = ws.getCell('F1');
-        titleCell2.value = '📊 Contribution Tracker';
-        titleCell2.font = { bold: true, size: 16, color: white };
-        titleCell2.fill = { type: 'pattern', pattern: 'solid', fgColor: accentBg };
-        titleCell2.alignment = { horizontal: 'center', vertical: 'middle' };
-
-        // ===== Helper functions =====
-        function sectionHeader(row, startCol, endCol, text, color) {
-            ws.mergeCells(row, startCol, row, endCol);
-            const cell = ws.getCell(row, startCol);
-            cell.value = text;
-            cell.font = { bold: true, size: 11, color: white };
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: color };
-            cell.alignment = { horizontal: 'left', vertical: 'middle' };
-            ws.getRow(row).height = 24;
-            for (let c = startCol; c <= endCol; c++) {
-                ws.getCell(row, c).fill = { type: 'pattern', pattern: 'solid', fgColor: color };
-            }
-        }
-
-        function colHeaders(row, headers, cols) {
-            headers.forEach((h, i) => {
-                const cell = ws.getCell(row, cols[i]);
-                cell.value = h;
-                cell.font = { bold: true, size: 10, color: dimText };
-                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0F0F0' } };
-                cell.border = borders;
-                cell.alignment = { horizontal: i === 0 ? 'left' : 'right' };
-            });
-            ws.getRow(row).height = 20;
-        }
-
-        function dataRow(row, label, amount, running, monthly, opts) {
-            opts = opts || {};
-            const stripe = row % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-            const cellA = ws.getCell(row, 1);
-            cellA.value = label;
-            cellA.font = opts.bold ? { bold: true, size: 10.5 } : { size: 10.5 };
-            cellA.fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            cellA.border = borders;
-
-            if (amount !== null && amount !== undefined) {
-                const cellB = ws.getCell(row, 2);
-                cellB.value = R(amount);
-                cellB.numFmt = CF;
-                cellB.font = { size: 10.5, color: opts.negative ? { argb: 'FFE17055' } : darkText };
-                cellB.fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                cellB.border = borders;
-                cellB.alignment = { horizontal: 'right' };
-            }
-
-            if (running !== null && running !== undefined) {
-                const cellC = ws.getCell(row, 3);
-                cellC.value = R(running);
-                cellC.numFmt = CF;
-                cellC.font = { size: 10.5, color: running < 0 ? { argb: 'FFE17055' } : darkText };
-                cellC.fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                cellC.border = borders;
-                cellC.alignment = { horizontal: 'right' };
-            }
-
-            if (monthly !== null && monthly !== undefined) {
-                const cellD = ws.getCell(row, 4);
-                cellD.value = R(monthly);
-                cellD.numFmt = CF;
-                cellD.font = { size: 10.5, color: monthly < 0 ? { argb: 'FFE17055' } : darkText };
-                cellD.fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                cellD.border = borders;
-                cellD.alignment = { horizontal: 'right' };
-            }
-        }
-
-        // ===== LEFT SIDE: Paycheck Waterfall =====
-        let r = 3;
-        sectionHeader(r, 1, 4, '💵 INCOME', greenBg);
-        r++;
-        colHeaders(r, ['', 'Amount', 'Semi-Monthly', 'Monthly'], [1, 2, 3, 4]);
-        r++;
-        let bal = gross;
-        dataRow(r, 'Gross Pay (' + fmt(salary) + '/year)', gross, gross, gross * 2, { bold: true });
-
-        // Pre-tax deductions
-        r += 2;
-        sectionHeader(r, 1, 4, '🏦 PRE-TAX DEDUCTIONS', { argb: 'FF00B894' });
-        r++;
-        colHeaders(r, ['', 'Deduction', 'Remaining', 'Monthly'], [1, 2, 3, 4]);
-        r++;
-
-        const preTaxItems = [];
-        preTaxItems.push(['401(k) Pre-Tax (' + emp401kPct + '%)', emp401k]);
-        preTaxItems.push(['HSA', hsa]);
-        if (addIns > 0) preTaxItems.push(['AD&D Insurance', addIns]);
-        if (otherPre > 0) preTaxItems.push(['Other Pre-Tax', otherPre]);
-
-        preTaxItems.forEach(([name, amt]) => {
-            bal -= amt;
-            dataRow(r++, name, amt, bal, bal * 2);
-        });
-        dataRow(r, 'Total Pre-Tax', preTaxPP, bal, bal * 2, { bold: true });
-
-        // Taxes
-        r += 2;
-        sectionHeader(r, 1, 4, '📊 TAXES', redBg);
-        r++;
-        colHeaders(r, ['', 'Amount', 'Remaining', 'Monthly'], [1, 2, 3, 4]);
-        r++;
-
-        const taxItems = [['Federal Income Tax', fedTax], ['Social Security (6.2%)', ssTax], ['Medicare (1.45%)', medTax]];
-        if (sTax > 0) taxItems.push(['State Tax (' + stateName + ')', sTax]);
-        if (waCares > 0) taxItems.push(['WA Cares Fund (LTC)', waCares]);
-
-        taxItems.forEach(([name, amt]) => {
-            bal -= amt;
-            dataRow(r++, name, amt, bal, bal * 2, { negative: true });
-        });
-        dataRow(r, 'Total Taxes', totalTaxPP, bal, bal * 2, { bold: true });
-
-        // Post-tax deductions
-        r += 2;
-        sectionHeader(r, 1, 4, '📦 POST-TAX DEDUCTIONS', orangeBg);
-        r++;
-        colHeaders(r, ['', 'Deduction', 'Remaining', 'Monthly'], [1, 2, 3, 4]);
-        r++;
-
-        const postTaxItems = [];
-        postTaxItems.push(['After-Tax 401(k) (' + afterTaxPct + '%)', afterTax]);
-        postTaxItems.push(['ESPP (' + esppPct + '%)', espp]);
-        if (legal > 0) postTaxItems.push(['Legal Plan', legal]);
-        if (ltd > 0) postTaxItems.push(['LTD Offset', ltd]);
-
-        postTaxItems.forEach(([name, amt]) => {
-            bal -= amt;
-            dataRow(r++, name, amt, bal, bal * 2);
-        });
-        dataRow(r, 'Total Post-Tax', postTaxPP, bal, bal * 2, { bold: true });
-
-        // NET INCOME
-        r += 2;
-        sectionHeader(r, 1, 4, '💰 NET TAKE-HOME', accentBg);
-        r++;
-        const netRow = r;
-        const netCell = ws.getCell(r, 1);
-        netCell.value = 'Take-Home Pay';
-        netCell.font = { bold: true, size: 12 };
-        netCell.border = borders;
-        [3, 4].forEach(c => {
-            const cell = ws.getCell(r, c);
-            cell.value = R(c === 3 ? bal : bal * 2);
-            cell.numFmt = CF;
-            cell.font = { bold: true, size: 12, color: bal >= 0 ? { argb: 'FF00B894' } : { argb: 'FFE17055' } };
-            cell.border = borders;
-            cell.alignment = { horizontal: 'right' };
-        });
-        ws.getRow(r).height = 28;
-
-        // Budget: Bills
-        r += 2;
-        sectionHeader(r, 1, 2, '🏠 BILLS', blueBg);
-        r++; colHeaders(r, ['', 'Amount'], [1, 2]); r++;
-        bills.forEach(([name, amt]) => {
-            if (name) dataRow(r++, name, amt, null, null);
-        });
-        const billsT = bills.reduce((s, [, a]) => s + a, 0);
-        dataRow(r, 'Total Bills', billsT, null, null, { bold: true });
-
-        // Budget: Spending
-        r += 2;
-        sectionHeader(r, 1, 2, '🛒 SPENDING', { argb: 'FF00B894' });
-        r++; colHeaders(r, ['', 'Amount'], [1, 2]); r++;
-        spending.forEach(([name, amt]) => {
-            if (name) dataRow(r++, name, amt, null, null);
-        });
-        const spendT = spending.reduce((s, [, a]) => s + a, 0);
-        dataRow(r, 'Total Spending', spendT, null, null, { bold: true });
-
-        // Budget: Savings
-        r += 2;
-        sectionHeader(r, 1, 2, '📈 SAVINGS', { argb: 'FFA29BFE' });
-        r++; colHeaders(r, ['', 'Amount'], [1, 2]); r++;
-        savings.forEach(([name, amt]) => {
-            if (name) dataRow(r++, name, amt, null, null);
-        });
-        const savT = savings.reduce((s, [, a]) => s + a, 0);
-        dataRow(r, 'Total Savings', savT, null, null, { bold: true });
-
-        // Total monthly expenses
-        r += 2;
-        const totalExpenses = billsT + spendT + savT;
-        dataRow(r, 'Total Monthly Expenses', totalExpenses, null, null, { bold: true });
-
-        // ===== RIGHT SIDE: Contribution Tracker (F-I) =====
-        const cr = 3;
-        sectionHeader(cr, 6, 9, '🚀 401(k) & HSA Limits (' + selectedYear + ')', accentBg);
-
-        const trHdr = cr + 1;
-        colHeaders(trHdr, ['', 'Your Annual', 'Limit', 'Remaining'], [6, 7, 8, 9]);
-
-        function trackerRow(row, label, yours, limit) {
-            const stripe = row % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-            const rem = Math.max(0, limit - yours);
-            const pct = limit > 0 ? yours / limit : 0;
-            ws.getCell(row, 6).value = label;
-            ws.getCell(row, 6).font = { size: 10.5 };
-            ws.getCell(row, 6).border = borders;
-            ws.getCell(row, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-
-            ws.getCell(row, 7).value = R(yours);
-            ws.getCell(row, 7).numFmt = CF;
-            ws.getCell(row, 7).border = borders;
-            ws.getCell(row, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            ws.getCell(row, 7).alignment = { horizontal: 'right' };
-
-            ws.getCell(row, 8).value = R(limit);
-            ws.getCell(row, 8).numFmt = CF;
-            ws.getCell(row, 8).border = borders;
-            ws.getCell(row, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            ws.getCell(row, 8).alignment = { horizontal: 'right' };
-
-            ws.getCell(row, 9).value = R(rem);
-            ws.getCell(row, 9).numFmt = CF;
-            ws.getCell(row, 9).font = { size: 10.5, color: rem === 0 ? { argb: 'FF00B894' } : darkText };
-            ws.getCell(row, 9).border = borders;
-            ws.getCell(row, 9).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            ws.getCell(row, 9).alignment = { horizontal: 'right' };
-        }
-
-        // Run proper paycheck-by-paycheck 415(c) simulation
-        let simEmp = 0, simMatch = 0, simAT = 0;
-        let simEmpMaxCk = null, simTotalMaxCk = null;
-        for (let i = 1; i <= paychecks; i++) {
-            let e = emp401k;
-            if (simEmp + e > lim.emp401k) e = Math.max(0, lim.emp401k - simEmp);
-            simEmp += e;
-            const m = e > 0 ? matchAmt : 0; // match stops when employee stops
-            simMatch += m;
-            const space = lim.total401k - simEmp - simMatch - simAT;
-            const at = Math.min(afterTax, Math.max(0, space));
-            simAT += at;
-            if (simEmpMaxCk === null && simEmp >= lim.emp401k) simEmpMaxCk = i;
-            if (simTotalMaxCk === null && (simEmp + simMatch + simAT) >= lim.total401k) simTotalMaxCk = i;
-            if (simTotalMaxCk !== null) break;
-        }
-
-        const empAnnual = simEmp;
-        const matchAnnualCapped = simMatch;
-        const afterTaxAnnualCapped = simAT;
-        const totalAnnual401k = simEmp + simMatch + simAT;
-        const afterTaxSpace = Math.max(0, lim.total401k - empAnnual - matchAnnualCapped);
-
-        let tr = trHdr + 1;
-        trackerRow(tr++, 'Employee Pre-Tax (' + emp401kPct + '%)', empAnnual, lim.emp401k);
-        trackerRow(tr++, 'Employer Match (' + matchPct + '% of yours)', matchAnnualCapped, matchAnnualCapped);
-        trackerRow(tr++, 'After-Tax (' + afterTaxPct + '%)', afterTaxAnnualCapped, afterTaxSpace);
-        trackerRow(tr++, 'Total 415(c)', totalAnnual401k, lim.total401k);
-        tr++;
-        const hsaTotalAnnual = Math.min(hsa * paychecks + hsaEr, lim.hsa);
-        const hsaOverLimit = (hsa * paychecks + hsaEr) > lim.hsa;
-        trackerRow(tr++, 'HSA (You + Employer)', hsa * paychecks + hsaEr, lim.hsa);
-        trackerRow(tr++, 'ESPP (' + esppPct + '%)', espp * paychecks, espp * paychecks);
-
-        // Front-load timeline
-        tr += 2;
-        sectionHeader(tr, 6, 9, '⏱️ Front-Load Timeline', { argb: 'FF636E72' });
-        tr++;
-        colHeaders(tr, ['Milestone', 'Paycheck #', 'Date', ''], [6, 7, 8, 9]);
-        tr++;
-
-        function timelineRow(row, label, ckNum) {
-            ws.getCell(row, 6).value = label;
-            ws.getCell(row, 6).font = { size: 10.5 };
-            ws.getCell(row, 6).border = borders;
-            if (ckNum && ckNum <= 24) {
-                ws.getCell(row, 7).value = ckNum;
-                ws.getCell(row, 7).border = borders;
-                ws.getCell(row, 7).alignment = { horizontal: 'right' };
-                ws.getCell(row, 8).value = getPaycheckMonth(ckNum);
-                ws.getCell(row, 8).border = borders;
-                ws.getCell(row, 8).font = { size: 10.5, color: { argb: 'FF00B894' } };
-            } else {
-                ws.getCell(row, 7).value = 'N/A';
-                ws.getCell(row, 7).border = borders;
-                ws.getCell(row, 7).font = { color: dimText };
-            }
-        }
-
-        if (simEmpMaxCk && simEmpMaxCk <= 24) timelineRow(tr++, 'Pre-Tax Max (' + fmt(lim.emp401k) + ')', simEmpMaxCk);
-        if (simEmpMaxCk && simEmpMaxCk <= 24) timelineRow(tr++, 'Match Stops (tied to your contribution)', simEmpMaxCk);
-        if (simTotalMaxCk && simTotalMaxCk <= 24) timelineRow(tr++, 'Total 415(c) Max (' + fmt(lim.total401k) + ')', simTotalMaxCk);
-        const hsaMaxCk = hsa > 0 ? Math.ceil((lim.hsa - hsaEr) / hsa) : 0;
-        if (hsaMaxCk > 0 && hsaMaxCk <= 24) timelineRow(tr++, 'HSA Max (' + fmt(lim.hsa) + ')', hsaMaxCk);
-
-        // ===== Employer info row =====
-        tr += 2;
-        sectionHeader(tr, 6, 9, '🏢 Employer Contributions', { argb: 'FF74B9FF' });
-        tr++;
-        const empInfos = [
-            ['401(k) Match (' + matchPct + '% of yours)', matchAmt, matchAnnualCapped],
-            ['HSA Employer (lump sum)', hsaEr / paychecks, hsaEr],
-        ];
-        colHeaders(tr, ['', 'Per Paycheck', 'Annual', ''], [6, 7, 8, 9]);
-        tr++;
-        empInfos.forEach(([label, pp, ann]) => {
-            ws.getCell(tr, 6).value = label;
-            ws.getCell(tr, 6).font = { size: 10.5 };
-            ws.getCell(tr, 6).border = borders;
-            ws.getCell(tr, 7).value = R(pp); ws.getCell(tr, 7).numFmt = CF;
-            ws.getCell(tr, 7).border = borders; ws.getCell(tr, 7).alignment = { horizontal: 'right' };
-            ws.getCell(tr, 8).value = R(ann); ws.getCell(tr, 8).numFmt = CF;
-            ws.getCell(tr, 8).border = borders; ws.getCell(tr, 8).alignment = { horizontal: 'right' };
-            tr++;
-        });
-
-        // ===== CASH FLOW ANALYSIS SECTION (right side, below employer) =====
-        tr += 2;
-        sectionHeader(tr, 6, 9, '📊 Annual Cash Flow (Front-Load Adjusted)', accentBg);
-        tr++;
-
-        // Simulate paycheck-by-paycheck take-home
-        const cfLimitEmp = lim.emp401k;
-        const cfLimitTotal = lim.total401k;
-        let cfEmpCum = 0, cfMatchCum = 0, cfATCum = 0;
-        const cfMonthlyIncome = new Array(12).fill(0);
-        let cfAnnualTakeHome = 0;
-        let cfPhase1End = null;
-
-        const cfTaxesPP = fedTax + ssTax + medTax + sTax + waCares;
-
-        for (let i = 1; i <= paychecks; i++) {
-            let e = emp401k;
-            if (cfEmpCum + e > cfLimitEmp) e = Math.max(0, cfLimitEmp - cfEmpCum);
-            cfEmpCum += e;
-            const m = e > 0 ? matchAmt : 0;
-            cfMatchCum += m;
-            const cfSpace = cfLimitTotal - cfEmpCum - cfMatchCum - cfATCum;
-            let at = Math.min(afterTax, Math.max(0, cfSpace));
-            cfATCum += at;
-            const preTaxThis = e + hsa + addIns + otherPre;
-            const postTaxThis = at + espp + legal + ltd;
-            const th = gross - preTaxThis - cfTaxesPP - postTaxThis;
-            cfAnnualTakeHome += th;
-            cfMonthlyIncome[Math.floor((i - 1) / 2)] += th;
-            if (cfPhase1End === null && cfEmpCum >= cfLimitEmp && (cfEmpCum + cfMatchCum + cfATCum) >= cfLimitTotal) cfPhase1End = i;
-        }
-        if (!cfPhase1End) cfPhase1End = paychecks;
-
-        const cfMonthlyExpenses = bills.reduce((s,[,a]) => s+a, 0) + spending.reduce((s,[,a]) => s+a, 0) + savings.reduce((s,[,a]) => s+a, 0);
-        const cfAnnualExpenses = cfMonthlyExpenses * 12;
-        const cfMonthlyBudget = cfAnnualTakeHome / 12;
-        const cfAnnualSurplus = cfAnnualTakeHome - cfAnnualExpenses;
-
-        // Cumulative cash flow to find buffer needed
-        let cfCum = 0, cfMaxDeficit = 0;
-        const cfMonthlyCF = cfMonthlyIncome.map(inc => inc - cfMonthlyExpenses);
-        cfMonthlyCF.forEach(cf => { cfCum += cf; if (cfCum < cfMaxDeficit) cfMaxDeficit = cfCum; });
-        const cfBuffer = Math.abs(Math.min(0, cfMaxDeficit));
-
-        const cfPhase1Mo = Math.ceil(cfPhase1End / 2);
-        const cfMonths = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
-        // Annual summary
-        colHeaders(tr, ['', 'Amount', 'Monthly', ''], [6, 7, 8, 9]);
-        tr++;
-
-        function cfRow(row, label, amount, monthly, color) {
-            const stripe = row % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-            ws.getCell(row, 6).value = label;
-            ws.getCell(row, 6).font = { size: 10.5, bold: !!color };
-            ws.getCell(row, 6).border = borders;
-            ws.getCell(row, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            if (amount != null) {
-                ws.getCell(row, 7).value = R(amount); ws.getCell(row, 7).numFmt = CF;
-                ws.getCell(row, 7).font = { size: 10.5, color: color || darkText };
-                ws.getCell(row, 7).border = borders; ws.getCell(row, 7).alignment = { horizontal: 'right' };
-                ws.getCell(row, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            }
-            if (monthly != null) {
-                ws.getCell(row, 8).value = R(monthly); ws.getCell(row, 8).numFmt = CF;
-                ws.getCell(row, 8).font = { size: 10.5, color: color || darkText };
-                ws.getCell(row, 8).border = borders; ws.getCell(row, 8).alignment = { horizontal: 'right' };
-                ws.getCell(row, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            }
-        }
-
-        cfRow(tr++, 'Annual Take-Home (Blended)', cfAnnualTakeHome, cfMonthlyBudget, { argb: 'FF00B894' });
-        cfRow(tr++, 'Annual Expenses', cfAnnualExpenses, cfMonthlyExpenses);
-        cfRow(tr++, 'Annual Surplus/Deficit', cfAnnualSurplus, cfAnnualSurplus / 12,
-            cfAnnualSurplus >= 0 ? { argb: 'FF00B894' } : { argb: 'FFE17055' });
-        if (cfBuffer > 0) {
-            cfRow(tr++, 'Savings Buffer Needed', cfBuffer, null, { argb: 'FFFDCB6E' });
-        }
-        tr++;
-
-        // Monthly breakdown
-        sectionHeader(tr, 6, 9, '📅 Monthly Cash Flow', { argb: 'FF636E72' });
-        tr++;
-        colHeaders(tr, ['Month', 'Take-Home', 'Expenses', 'Cash Flow'], [6, 7, 8, 9]);
-        tr++;
-
-        cfMonths.forEach((month, i) => {
-            const stripe = tr % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-            const cf = cfMonthlyCF[i];
-            const isDeficit = cf < 0;
-            ws.getCell(tr, 6).value = month + (i < cfPhase1Mo ? ' ⚡' : ' 🎉');
-            ws.getCell(tr, 6).font = { size: 10.5 };
-            ws.getCell(tr, 6).border = borders;
-            ws.getCell(tr, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-
-            ws.getCell(tr, 7).value = R(cfMonthlyIncome[i]); ws.getCell(tr, 7).numFmt = CF;
-            ws.getCell(tr, 7).border = borders; ws.getCell(tr, 7).alignment = { horizontal: 'right' };
-            ws.getCell(tr, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-
-            ws.getCell(tr, 8).value = R(cfMonthlyExpenses); ws.getCell(tr, 8).numFmt = CF;
-            ws.getCell(tr, 8).border = borders; ws.getCell(tr, 8).alignment = { horizontal: 'right' };
-            ws.getCell(tr, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-
-            ws.getCell(tr, 9).value = R(cf); ws.getCell(tr, 9).numFmt = CF;
-            ws.getCell(tr, 9).font = { size: 10.5, bold: true, color: isDeficit ? { argb: 'FFE17055' } : { argb: 'FF00B894' } };
-            ws.getCell(tr, 9).border = borders; ws.getCell(tr, 9).alignment = { horizontal: 'right' };
-            ws.getCell(tr, 9).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-            tr++;
-        });
-
-        // Phase summary row
-        tr++;
-        ws.getCell(tr, 6).value = '⚡ = Front-loading phase · 🎉 = After max-out';
-        ws.getCell(tr, 6).font = { size: 9, color: dimText, italic: true };
-        ws.getCell(tr+1, 6).value = 'Monthly Budget Target: ' + fmt(cfMonthlyBudget) + '/mo (annual ÷ 12)';
-        ws.getCell(tr+1, 6).font = { size: 9, color: dimText, italic: true };
-        tr += 3;
-
-        // ===== DEBT PAYOFF SECTION =====
-        const debts = getDebts();
-        if (debts.length > 0) {
-            const debtTotalBal = debts.reduce((s, d) => s + d.balance, 0);
-            const debtTotalMin = debts.reduce((s, d) => s + d.minPay, 0);
-            const debtSurplus = cfAnnualSurplus > 0 ? cfAnnualSurplus / 12 : 0;
-
-            sectionHeader(tr, 6, 9, '💳 Debt Payoff Planner', redBg);
-            tr++;
-            colHeaders(tr, ['Debt', 'Balance', 'APR', 'Min Payment'], [6, 7, 8, 9]);
-            tr++;
-
-            debts.forEach(d => {
-                const stripe = tr % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-                ws.getCell(tr, 6).value = d.name + ' (' + d.type.replace(/_/g, ' ') + ')';
-                ws.getCell(tr, 6).font = { size: 10.5 }; ws.getCell(tr, 6).border = borders;
-                ws.getCell(tr, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                ws.getCell(tr, 7).value = R(d.balance); ws.getCell(tr, 7).numFmt = CF;
-                ws.getCell(tr, 7).border = borders; ws.getCell(tr, 7).alignment = { horizontal: 'right' };
-                ws.getCell(tr, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                ws.getCell(tr, 8).value = (d.rate * 100).toFixed(1) + '%';
-                ws.getCell(tr, 8).border = borders; ws.getCell(tr, 8).alignment = { horizontal: 'right' };
-                ws.getCell(tr, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                ws.getCell(tr, 9).value = R(d.minPay); ws.getCell(tr, 9).numFmt = CF;
-                ws.getCell(tr, 9).border = borders; ws.getCell(tr, 9).alignment = { horizontal: 'right' };
-                ws.getCell(tr, 9).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                tr++;
-            });
-
-            // Totals row
-            ws.getCell(tr, 6).value = 'Total'; ws.getCell(tr, 6).font = { bold: true, size: 10.5 }; ws.getCell(tr, 6).border = borders;
-            ws.getCell(tr, 7).value = R(debtTotalBal); ws.getCell(tr, 7).numFmt = CF; ws.getCell(tr, 7).font = { bold: true }; ws.getCell(tr, 7).border = borders; ws.getCell(tr, 7).alignment = { horizontal: 'right' };
-            ws.getCell(tr, 9).value = R(debtTotalMin); ws.getCell(tr, 9).numFmt = CF; ws.getCell(tr, 9).font = { bold: true }; ws.getCell(tr, 9).border = borders; ws.getCell(tr, 9).alignment = { horizontal: 'right' };
-            tr += 2;
-
-            // Target payoff plans
-            const targetDebts = debts.filter(d => d.targetMonths);
-            if (targetDebts.length > 0) {
-                sectionHeader(tr, 6, 9, '📅 Target Payoff Plans', { argb: 'FF636E72' });
-                tr++;
-                colHeaders(tr, ['Debt', 'Pay Off By', 'Required/mo', 'Total Interest'], [6, 7, 8, 9]);
-                tr++;
-
-                function calcReqPay(bal, rate, months) {
-                    if (months <= 0) return bal;
-                    if (rate === 0) return bal / months;
-                    const r = rate / 12;
-                    return bal * (r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
-                }
-
-                let totalReq = 0;
-                targetDebts.forEach(d => {
-                    const req = calcReqPay(d.balance, d.rate, d.targetMonths);
-                    const totalInt = req * d.targetMonths - d.balance;
-                    totalReq += req;
-                    const feasible = req <= debtSurplus;
-                    const stripe = tr % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-
-                    ws.getCell(tr, 6).value = d.name;
-                    ws.getCell(tr, 6).font = { size: 10.5 }; ws.getCell(tr, 6).border = borders;
-                    ws.getCell(tr, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    ws.getCell(tr, 7).value = d.targetDate;
-                    ws.getCell(tr, 7).border = borders; ws.getCell(tr, 7).alignment = { horizontal: 'right' };
-                    ws.getCell(tr, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    ws.getCell(tr, 8).value = R(req); ws.getCell(tr, 8).numFmt = CF;
-                    ws.getCell(tr, 8).font = { size: 10.5, color: feasible ? { argb: 'FF00B894' } : { argb: 'FFE17055' } };
-                    ws.getCell(tr, 8).border = borders; ws.getCell(tr, 8).alignment = { horizontal: 'right' };
-                    ws.getCell(tr, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    ws.getCell(tr, 9).value = R(totalInt); ws.getCell(tr, 9).numFmt = CF;
-                    ws.getCell(tr, 9).font = { size: 10.5, color: { argb: 'FFE17055' } };
-                    ws.getCell(tr, 9).border = borders; ws.getCell(tr, 9).alignment = { horizontal: 'right' };
-                    ws.getCell(tr, 9).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    tr++;
-                });
-
-                ws.getCell(tr, 6).value = 'Total Required'; ws.getCell(tr, 6).font = { bold: true }; ws.getCell(tr, 6).border = borders;
-                ws.getCell(tr, 8).value = R(totalReq); ws.getCell(tr, 8).numFmt = CF; ws.getCell(tr, 8).font = { bold: true }; ws.getCell(tr, 8).border = borders; ws.getCell(tr, 8).alignment = { horizontal: 'right' };
-                tr += 2;
-            }
-
-            // Strategy comparison
-            function simPayoff(debtsIn, extra, strategy) {
-                let rem = debtsIn.map(d => ({ ...d, bal: d.balance }));
-                let months = 0, totInt = 0;
-                if (strategy === 'avalanche') rem.sort((a, b) => b.rate - a.rate);
-                else rem.sort((a, b) => a.bal - b.bal);
-                const order = rem.map(d => d.name);
-                while (rem.length > 0 && months < 360) {
-                    months++;
-                    let ex = extra;
-                    rem.forEach(d => { const i = d.bal * (d.rate / 12); d.bal += i; totInt += i; });
-                    rem.forEach(d => { const p = Math.min(d.minPay, d.bal); d.bal -= p; });
-                    for (let i = 0; i < rem.length && ex > 0; i++) {
-                        const p = Math.min(ex, rem[i].bal); rem[i].bal -= p; ex -= p;
-                    }
-                    rem = rem.filter(d => d.bal > 0.01);
-                }
-                return { months, totInt, order };
-            }
-
-            if (debtSurplus > 0) {
-                const aval = simPayoff(debts, debtSurplus, 'avalanche');
-                const snow = simPayoff(debts, debtSurplus, 'snowball');
-                const monly = simPayoff(debts, 0, 'avalanche');
-                function ym(m) { const y = Math.floor(m/12); const mo = m%12; return y > 0 ? y+'y '+mo+'m' : mo+' months'; }
-
-                sectionHeader(tr, 6, 9, '🔄 Strategy Comparison (' + fmt(debtSurplus) + '/mo)', accentBg);
-                tr++;
-                colHeaders(tr, ['Strategy', 'Payoff Time', 'Interest Paid', 'Interest Saved'], [6, 7, 8, 9]);
-                tr++;
-
-                [['🏔️ Avalanche', aval], ['⛄ Snowball', snow], ['⏳ Min-Only', monly]].forEach(([label, res]) => {
-                    const stripe = tr % 2 === 0 ? { argb: 'FFFAFAFA' } : { argb: 'FFFFFFFF' };
-                    ws.getCell(tr, 6).value = label; ws.getCell(tr, 6).font = { size: 10.5 }; ws.getCell(tr, 6).border = borders;
-                    ws.getCell(tr, 6).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    ws.getCell(tr, 7).value = ym(res.months); ws.getCell(tr, 7).border = borders; ws.getCell(tr, 7).alignment = { horizontal: 'right' };
-                    ws.getCell(tr, 7).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    ws.getCell(tr, 8).value = R(res.totInt); ws.getCell(tr, 8).numFmt = CF;
-                    ws.getCell(tr, 8).font = { color: { argb: 'FFE17055' } }; ws.getCell(tr, 8).border = borders; ws.getCell(tr, 8).alignment = { horizontal: 'right' };
-                    ws.getCell(tr, 8).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    ws.getCell(tr, 9).value = R(monly.totInt - res.totInt); ws.getCell(tr, 9).numFmt = CF;
-                    ws.getCell(tr, 9).font = { color: { argb: 'FF00B894' } }; ws.getCell(tr, 9).border = borders; ws.getCell(tr, 9).alignment = { horizontal: 'right' };
-                    ws.getCell(tr, 9).fill = { type: 'pattern', pattern: 'solid', fgColor: stripe };
-                    tr++;
-                });
-            }
-        }
-
-        // Generate file
-        const buf = await wb.xlsx.writeBuffer();
-        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileInput.files.length > 0 ? fileInput.files[0].name : 'Budget.xlsx';
-        a.click();
-        URL.revokeObjectURL(url);
-        statusEl.innerHTML = '<span style="color:var(--green);">✅ Sheet "<strong>' + ws.name + '</strong>" exported!</span>';
-    } catch (e) {
-        statusEl.innerHTML = '<span style="color:var(--red);">⚠️ Error: ' + e.message + '</span>';
-        console.error(e);
-    }
-}
-
-function getUniqueName(wb, name) {
-    const existing = wb.worksheets.map(s => s.name);
-    if (!existing.includes(name)) return name;
-    let i = 1;
-    while (existing.includes(name + ' (' + i + ')')) i++;
-    return name + ' (' + i + ')';
-}
-
-// ============================================================
-// FEATURE: Dark/Light Theme Toggle
-// ============================================================
-function toggleTheme() {
-    document.body.classList.toggle('light');
-    const isLight = document.body.classList.contains('light');
-    localStorage.setItem('budget-theme', isLight ? 'light' : 'dark');
-    const icon = document.getElementById('themeIcon');
-    if (icon) icon.textContent = isLight ? '☀️' : '🌙';
-}
-
-function loadTheme() {
-    const saved = localStorage.getItem('budget-theme');
-    if (saved === 'light') {
-        document.body.classList.add('light');
-        const icon = document.getElementById('themeIcon');
-        if (icon) icon.textContent = '☀️';
-    }
-}
-
-// ============================================================
-// FEATURE: Input Validation
-// ============================================================
-function validateInput(el, min, max, fieldName) {
-    if (!el) return true;
-    const parent = el.closest('.form-group') || el.parentElement;
-
-    // Remove existing error state
-    el.classList.remove('input-error');
-    const existing = parent.querySelector('.error-tooltip');
-    if (existing) existing.remove();
-
-    let val;
-    if (el.type === 'number') {
-        val = parseFloat(el.value);
-    } else {
-        val = parseCurrency(el.value);
-    }
-
-    if (el.value === '' || el.value === undefined) return true; // empty is ok
-
-    let errorMsg = null;
-    if (isNaN(val)) {
-        errorMsg = `${fieldName} must be a number`;
-    } else if (val < min) {
-        errorMsg = `${fieldName} must be at least ${min}`;
-    } else if (val > max) {
-        errorMsg = `${fieldName} must be at most ${max.toLocaleString()}`;
-    }
-
-    if (errorMsg) {
-        el.classList.add('input-error');
-        const tooltip = document.createElement('div');
-        tooltip.className = 'error-tooltip';
-        tooltip.textContent = errorMsg;
-        parent.style.position = 'relative';
-        parent.appendChild(tooltip);
-        // Auto-remove tooltip after 4 seconds
-        setTimeout(() => {
-            tooltip.remove();
-        }, 4000);
-        return false;
-    }
-    return true;
-}
-
-function validateAllInputs() {
-    // Clear all existing validation errors first
-    document.querySelectorAll('.input-error').forEach(el => el.classList.remove('input-error'));
-    document.querySelectorAll('.error-tooltip').forEach(el => el.remove());
-
-    let allValid = true;
-
-    allValid = validateInput(document.getElementById('annualSalary'), 0, 10000000, 'Salary') && allValid;
-    allValid = validateInput(document.getElementById('contrib401k'), 0, 100, '401(k) %') && allValid;
-    allValid = validateInput(document.getElementById('employerMatch'), 0, 300, 'Employer Match %') && allValid;
-    allValid = validateInput(document.getElementById('afterTax401k'), 0, 100, 'After-Tax 401(k) %') && allValid;
-    allValid = validateInput(document.getElementById('espp'), 0, 15, 'ESPP %') && allValid;
-    allValid = validateInput(document.getElementById('hsaPerPaycheck'), 0, 50000, 'HSA') && allValid;
-    allValid = validateInput(document.getElementById('hsaEmployer'), 0, 50000, 'HSA Employer') && allValid;
-    allValid = validateInput(document.getElementById('w4Extra'), 0, 50000, 'W-4 Extra') && allValid;
-    allValid = validateInput(document.getElementById('addInsurance'), 0, 50000, 'AD&D Insurance') && allValid;
-    allValid = validateInput(document.getElementById('otherPreTax'), 0, 50000, 'Other Pre-Tax') && allValid;
-    allValid = validateInput(document.getElementById('legalPlan'), 0, 50000, 'Legal Plan') && allValid;
-    allValid = validateInput(document.getElementById('ltdOffset'), 0, 50000, 'LTD Offset') && allValid;
-
-    return allValid;
-}
-
-// Monkey-patch calculate to include validation
-const _originalCalculate = calculate;
-calculate = function() {
-    validateAllInputs();
-    _originalCalculate.apply(this, arguments);
-    // Render new feature sections after main calculation
-    renderTaxRefundEstimator();
-};
-
-// ============================================================
-// FEATURE: Save/Load Presets
-// ============================================================
-function collectFormState() {
-    const state = {};
-
-    // Core form fields
-    state.annualSalary = document.getElementById('annualSalary').value;
-    state.filingStatus = document.getElementById('filingStatus').value;
-    state.state = document.getElementById('state').value;
-    state.payFrequency = document.getElementById('payFrequency').value;
-    state.w4Extra = document.getElementById('w4Extra').value;
-    state.contrib401k = document.getElementById('contrib401k').value;
-    state.employerMatch = document.getElementById('employerMatch').value;
-    state.afterTax401k = document.getElementById('afterTax401k').value;
-    state.espp = document.getElementById('espp').value;
-    state.hsaPerPaycheck = document.getElementById('hsaPerPaycheck').value;
-    state.hsaEmployer = document.getElementById('hsaEmployer').value;
-    state.addInsurance = document.getElementById('addInsurance').value;
-    state.otherPreTax = document.getElementById('otherPreTax').value;
-    state.legalPlan = document.getElementById('legalPlan').value;
-    state.ltdOffset = document.getElementById('ltdOffset').value;
-    state.taxYear = document.getElementById('taxYear').value;
-
-    // Budget items (bills, spending, savings)
-    state.budgetItems = {};
-    ['bills', 'spending', 'savings'].forEach(cat => {
-        const items = [];
-        const list = document.getElementById(cat + 'List');
-        if (list) {
-            list.querySelectorAll('.list-item').forEach(item => {
-                const inputs = item.querySelectorAll('input');
-                items.push({
-                    name: inputs[0] ? inputs[0].value : '',
-                    amount: inputs[1] ? inputs[1].value : ''
-                });
-            });
-        }
-        state.budgetItems[cat] = items;
-    });
-
-    // Debts
-    state.debts = [];
-    document.getElementById('debtList').querySelectorAll('.debt-item:not(#debt-header)').forEach(row => {
-        const inputs = row.querySelectorAll('input');
-        const selects = row.querySelectorAll('select');
-        state.debts.push({
-            name: inputs[0] ? inputs[0].value : '',
-            type: selects[0] ? selects[0].value : 'other',
-            balance: inputs[1] ? inputs[1].value : '',
-            apr: inputs[2] ? inputs[2].value : '',
-            minPay: inputs[3] ? inputs[3].value : '',
-            targetDate: inputs[4] ? inputs[4].value : ''
-        });
-    });
-
-    return state;
-}
-
-function applyFormState(state) {
-    if (!state) return;
-
-    // Set core form fields
-    const fields = ['annualSalary', 'filingStatus', 'state', 'payFrequency', 'w4Extra',
-        'contrib401k', 'employerMatch', 'afterTax401k', 'espp', 'hsaPerPaycheck',
-        'hsaEmployer', 'addInsurance', 'otherPreTax', 'legalPlan', 'ltdOffset', 'taxYear'];
-
-    fields.forEach(id => {
-        const el = document.getElementById(id);
-        if (el && state[id] !== undefined) {
-            el.value = state[id];
-        }
-    });
-
-    // Update year if taxYear was set
-    if (state.taxYear) {
-        selectedYear = parseInt(state.taxYear);
-        updateLimitsDisplay();
-    }
-
-    // Clear and recreate budget items
-    if (state.budgetItems) {
-        ['bills', 'spending', 'savings'].forEach(cat => {
-            const list = document.getElementById(cat + 'List');
-            if (list) list.innerHTML = '';
-            const items = state.budgetItems[cat] || [];
-            items.forEach(item => {
-                addItem(cat, item.name);
-                const listItems = list.querySelectorAll('.list-item');
-                const lastItem = listItems[listItems.length - 1];
-                if (lastItem) {
-                    const amountInput = lastItem.querySelectorAll('input')[1];
-                    if (amountInput) amountInput.value = item.amount;
-                }
-            });
-        });
-    }
-
-    // Clear and recreate debts
-    if (state.debts && state.debts.length > 0) {
-        const debtListEl = document.getElementById('debtList');
-        debtListEl.innerHTML = '';
-        debtCounter = 0;
-
-        state.debts.forEach(debt => {
-            addDebt();
-            const rows = debtListEl.querySelectorAll('.debt-item:not(#debt-header)');
-            const lastRow = rows[rows.length - 1];
-            if (lastRow) {
-                const inputs = lastRow.querySelectorAll('input');
-                const selects = lastRow.querySelectorAll('select');
-                if (inputs[0]) inputs[0].value = debt.name || '';
-                if (selects[0]) selects[0].value = debt.type || 'other';
-                if (inputs[1]) inputs[1].value = debt.balance || '';
-                if (inputs[2]) inputs[2].value = debt.apr || '';
-                if (inputs[3]) inputs[3].value = debt.minPay || '';
-                if (inputs[4]) inputs[4].value = debt.targetDate || '';
-            }
-        });
-    }
-
-    // Recalculate everything
-    calculate();
-}
-
-function savePreset(name) {
-    if (!name || !name.trim()) return;
-    name = name.trim();
-    const presetsRaw = localStorage.getItem('budget-presets');
-    const presets = presetsRaw ? JSON.parse(presetsRaw) : {};
-    presets[name] = {
-        state: collectFormState(),
-        savedAt: new Date().toISOString()
-    };
-    localStorage.setItem('budget-presets', JSON.stringify(presets));
-    renderPresetList();
-}
-
-function loadPreset(name) {
-    const presetsRaw = localStorage.getItem('budget-presets');
-    if (!presetsRaw) return;
-    const presets = JSON.parse(presetsRaw);
-    if (!presets[name]) return;
-    applyFormState(presets[name].state);
-    togglePresetPanel();
-    showToast(`Loaded preset "${name}"`);
-}
-
-function deletePreset(name) {
-    const presetsRaw = localStorage.getItem('budget-presets');
-    if (!presetsRaw) return;
-    const presets = JSON.parse(presetsRaw);
-    delete presets[name];
-    localStorage.setItem('budget-presets', JSON.stringify(presets));
-    renderPresetList();
-}
-
-function renderPresetList() {
-    const listEl = document.getElementById('presetList');
-    if (!listEl) return;
-
-    const presetsRaw = localStorage.getItem('budget-presets');
-    const presets = presetsRaw ? JSON.parse(presetsRaw) : {};
-    const names = Object.keys(presets).sort();
-
-    if (names.length === 0) {
-        listEl.innerHTML = '<div class="preset-empty">No saved presets yet. Save your current budget above.</div>';
-        return;
-    }
-
-    listEl.innerHTML = names.map(name => {
-        const savedAt = presets[name].savedAt ? new Date(presets[name].savedAt).toLocaleDateString() : '';
-        return `
-            <div class="preset-item">
-                <div>
-                    <span class="preset-item-name">${escapeHTML(name)}</span>
-                    <span class="preset-item-date">${savedAt}</span>
-                </div>
-                <div class="preset-item-actions">
-                    <button onclick="loadPreset('${escapeHTML(name.replace(/'/g, "\\'"))}');">Load</button>
-                    <button class="preset-delete" onclick="event.stopPropagation(); deletePreset('${escapeHTML(name.replace(/'/g, "\\'"))}');">Delete</button>
-                </div>
-            </div>
-        `;
-    }).join('');
-}
-
-function escapeHTML(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-}
-
-function togglePresetPanel() {
-    const panel = document.getElementById('presetPanel');
-    if (panel) {
-        panel.classList.toggle('open');
-        if (panel.classList.contains('open')) {
-            renderPresetList();
-        }
-    }
-}
-
-function savePresetFromUI() {
-    const input = document.getElementById('presetNameInput');
-    if (!input || !input.value.trim()) {
-        input.focus();
-        input.classList.add('input-error');
-        setTimeout(() => input.classList.remove('input-error'), 1000);
-        return;
-    }
-    savePreset(input.value);
-    showToast(`Saved preset "${input.value.trim()}"`);
-    input.value = '';
-}
-
-// ============================================================
-// FEATURE: Share via URL
-// ============================================================
-function shareViaURL() {
-    try {
-        const state = collectFormState();
-        const json = JSON.stringify(state);
-        const encoded = btoa(unescape(encodeURIComponent(json)));
-        window.location.hash = encoded;
-        return window.location.href;
-    } catch (e) {
-        console.error('Error sharing via URL:', e);
-        return null;
-    }
-}
-
-function loadFromURL() {
-    try {
-        const hash = window.location.hash.slice(1);
-        if (!hash || hash.length < 10) return;
-        const json = decodeURIComponent(escape(atob(hash)));
-        const state = JSON.parse(json);
-        if (state && state.annualSalary !== undefined) {
-            applyFormState(state);
-            showToast('Loaded shared budget configuration');
-        }
-    } catch (e) {
-        // Invalid hash — silently ignore
-        console.log('No valid budget state in URL hash');
-    }
-}
-
-function copyShareLink() {
-    const url = shareViaURL();
-    if (!url) {
-        showToast('Error generating share link');
-        return;
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(() => {
-            showToast('Share link copied to clipboard!');
-        }).catch(() => {
-            fallbackCopyToClipboard(url);
-        });
-    } else {
-        fallbackCopyToClipboard(url);
-    }
-}
-
-function fallbackCopyToClipboard(text) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.left = '-9999px';
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-        document.execCommand('copy');
-        showToast('Share link copied to clipboard!');
-    } catch (e) {
-        showToast('URL updated — copy it from the address bar');
-    }
-    document.body.removeChild(ta);
-}
-
-// ============================================================
-// FEATURE: What-If Scenarios
-// ============================================================
-function openWhatIf() {
-    const modal = document.getElementById('whatIfModal');
-    if (!modal) return;
-
-    // Populate Scenario B state dropdown
-    const stateSelectB = document.getElementById('wifStateB');
-    if (stateSelectB && stateSelectB.options.length === 0) {
-        const sorted = Object.entries(STATE_TAXES).sort((a, b) => a[1].name.localeCompare(b[1].name));
-        sorted.forEach(([code, info]) => {
-            const opt = document.createElement('option');
-            opt.value = code;
-            opt.textContent = `${info.name}${info.rate === 0 ? ' (no tax)' : ''}`;
-            stateSelectB.appendChild(opt);
-        });
-    }
-
-    // Fill Scenario A with current values
-    const salary = document.getElementById('annualSalary').value;
-    const filing = document.getElementById('filingStatus').value;
-    const state = document.getElementById('state').value;
-    const contrib = document.getElementById('contrib401k').value || '0';
-    const afterTax = document.getElementById('afterTax401k').value || '0';
-    const hsa = document.getElementById('hsaPerPaycheck').value || '0';
-    const espp = document.getElementById('espp').value || '0';
-
-    document.getElementById('wifSalaryA').value = salary;
-    document.getElementById('wif401kA').value = contrib + '%';
-    document.getElementById('wifAfterTaxA').value = afterTax + '%';
-    const filingLabels = { single: 'Single', married_jointly: 'Married Jointly', married_separately: 'Married Separately', head_of_household: 'Head of Household' };
-    document.getElementById('wifFilingA').value = filingLabels[filing] || filing;
-    document.getElementById('wifStateA').value = STATE_TAXES[state]?.name || state;
-    document.getElementById('wifHsaA').value = hsa;
-    document.getElementById('wifEsppA').value = espp + '%';
-
-    // Pre-fill Scenario B with same values for easy editing
-    document.getElementById('wifSalaryB').value = salary;
-    document.getElementById('wif401kB').value = contrib;
-    document.getElementById('wifAfterTaxB').value = afterTax;
-    document.getElementById('wifFilingB').value = filing;
-    document.getElementById('wifStateB').value = state;
-    document.getElementById('wifHsaB').value = hsa;
-    document.getElementById('wifEsppB').value = espp;
-
-    // Clear previous results
-    document.getElementById('whatIfResults').innerHTML = '';
-
-    modal.classList.add('open');
-}
-
-function closeWhatIf() {
-    const modal = document.getElementById('whatIfModal');
-    if (modal) modal.classList.remove('open');
-}
-
-function computeScenarioResults(salary, contrib401kPct, afterTax401kPct, filingStatus, stateCode, hsaPP, esppPct) {
-    const paychecks = getPaychecks();
-    const gross = salary / paychecks;
-    const limits = getLimits();
-
-    const emp401k = gross * (contrib401kPct / 100);
-    const matchPct = parseFloat(document.getElementById('employerMatch').value) || 0;
-    const matchAmt = emp401k * (matchPct / 100);
-    const afterTax = gross * (afterTax401kPct / 100);
-    const esppAmt = gross * (esppPct / 100);
-    const addIns = parseCurrency(document.getElementById('addInsurance').value);
-    const otherPre = parseCurrency(document.getElementById('otherPreTax').value);
-    const legal = parseCurrency(document.getElementById('legalPlan').value);
-    const ltd = parseCurrency(document.getElementById('ltdOffset').value);
-    const w4Extra = parseCurrency(document.getElementById('w4Extra').value);
-
-    const preTaxPP = emp401k + hsaPP + addIns + otherPre;
-    const preTaxAnnual = preTaxPP * paychecks;
-    const stdDed = STANDARD_DEDUCTION[filingStatus];
-
-    const fedTax = calcFederalTax(Math.max(0, salary - preTaxAnnual - stdDed), filingStatus);
-    const ficaW = Math.max(0, salary - hsaPP * paychecks);
-    const fica = calcFICA(ficaW, limits.ssWageBase);
-    const stateTax = calcStateTax(Math.max(0, salary - preTaxAnnual), stateCode);
-    const waCares = (STATE_TAXES[stateCode]?.waCares || 0) * salary;
-
-    const totalTaxAnnual = fedTax + fica.total + stateTax + waCares + (w4Extra * paychecks);
-    const totalTaxPP = totalTaxAnnual / paychecks;
-
-    // Simulate annual take-home with 401k caps
-    let empCum = 0, matchCum = 0, atCum = 0, annualTH = 0;
-    for (let i = 1; i <= paychecks; i++) {
-        let e = emp401k;
-        if (empCum + e > limits.emp401k) e = Math.max(0, limits.emp401k - empCum);
-        empCum += e;
-        const m = e > 0 ? matchAmt : 0;
-        matchCum += m;
-        const sp = limits.total401k - empCum - matchCum - atCum;
-        let at = Math.min(afterTax, Math.max(0, sp));
-        atCum += at;
-        annualTH += gross - (e + hsaPP + addIns + otherPre) - totalTaxPP - (at + esppAmt + legal + ltd);
-    }
-
-    const totalSavings = empCum + matchCum + atCum + (hsaPP * paychecks) + (esppAmt * paychecks);
-
-    return {
-        annualTakeHome: annualTH,
-        takeHomePP: annualTH / paychecks,
-        totalTaxAnnual: totalTaxAnnual,
-        totalTaxPP: totalTaxPP,
-        totalSavings: totalSavings,
-        effectiveRate: salary > 0 ? (totalTaxAnnual / salary * 100) : 0
-    };
-}
-
-function runWhatIfComparison() {
-    // Scenario A: current values
-    const salaryA = parseCurrency(document.getElementById('annualSalary').value);
-    const contribA = parseFloat(document.getElementById('contrib401k').value) || 0;
-    const afterTaxA = parseFloat(document.getElementById('afterTax401k').value) || 0;
-    const filingA = document.getElementById('filingStatus').value;
-    const stateA = document.getElementById('state').value;
-    const hsaA = parseCurrency(document.getElementById('hsaPerPaycheck').value);
-    const esppA = parseFloat(document.getElementById('espp').value) || 0;
-
-    // Scenario B: from modal
-    const salaryB = parseCurrency(document.getElementById('wifSalaryB').value);
-    const contribB = parseFloat(document.getElementById('wif401kB').value) || 0;
-    const afterTaxB = parseFloat(document.getElementById('wifAfterTaxB').value) || 0;
-    const filingB = document.getElementById('wifFilingB').value;
-    const stateB = document.getElementById('wifStateB').value;
-    const hsaB = parseCurrency(document.getElementById('wifHsaB').value);
-    const esppB = parseFloat(document.getElementById('wifEsppB').value) || 0;
-
-    const a = computeScenarioResults(salaryA, contribA, afterTaxA, filingA, stateA, hsaA, esppA);
-    const b = computeScenarioResults(salaryB, contribB, afterTaxB, filingB, stateB, hsaB, esppB);
-
-    function diffClass(val) { return val > 0 ? 'positive' : val < 0 ? 'negative' : ''; }
-    function diffStr(val) { return val > 0 ? '+' + fmt(val) : val < 0 ? fmt(val) : '—'; }
-    function diffPctStr(val) { return val > 0 ? '+' + val.toFixed(1) + '%' : val < 0 ? val.toFixed(1) + '%' : '—'; }
-
-    const thDiff = b.annualTakeHome - a.annualTakeHome;
-    const taxDiff = b.totalTaxAnnual - a.totalTaxAnnual;
-    const savDiff = b.totalSavings - a.totalSavings;
-    const rateDiff = b.effectiveRate - a.effectiveRate;
-    const ppDiff = b.takeHomePP - a.takeHomePP;
-
-    document.getElementById('whatIfResults').innerHTML = `
-        <div class="whatif-results">
-            <div class="whatif-result-card">
-                <div class="wr-label">Annual Take-Home</div>
-                <div class="wr-value" style="color: var(--accent-light);">
-                    ${fmt(a.annualTakeHome)} → ${fmt(b.annualTakeHome)}
-                </div>
-                <div class="wr-diff ${diffClass(thDiff)}">${diffStr(thDiff)}/year</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Take-Home Per Paycheck</div>
-                <div class="wr-value" style="color: var(--text);">
-                    ${fmt(a.takeHomePP)} → ${fmt(b.takeHomePP)}
-                </div>
-                <div class="wr-diff ${diffClass(ppDiff)}">${diffStr(ppDiff)}/paycheck</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Total Annual Taxes</div>
-                <div class="wr-value" style="color: var(--red);">
-                    ${fmt(a.totalTaxAnnual)} → ${fmt(b.totalTaxAnnual)}
-                </div>
-                <div class="wr-diff ${diffClass(-taxDiff)}">${diffStr(taxDiff)}/year</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Effective Tax Rate</div>
-                <div class="wr-value" style="color: var(--orange);">
-                    ${a.effectiveRate.toFixed(1)}% → ${b.effectiveRate.toFixed(1)}%
-                </div>
-                <div class="wr-diff ${diffClass(-rateDiff)}">${diffPctStr(rateDiff)}</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Total Retirement + Savings</div>
-                <div class="wr-value" style="color: var(--green);">
-                    ${fmt(a.totalSavings)} → ${fmt(b.totalSavings)}
-                </div>
-                <div class="wr-diff ${diffClass(savDiff)}">${diffStr(savDiff)}/year</div>
-            </div>
-            <div class="whatif-result-card">
-                <div class="wr-label">Monthly Take-Home</div>
-                <div class="wr-value" style="color: var(--blue);">
-                    ${fmt(a.annualTakeHome / 12)} → ${fmt(b.annualTakeHome / 12)}
-                </div>
-                <div class="wr-diff ${diffClass(thDiff / 12)}">${diffStr(thDiff / 12)}/month</div>
-            </div>
-        </div>
-    `;
-}
-
-// ============================================================
-// FEATURE: Print-Friendly View
-// ============================================================
-function printBudget() {
-    window.print();
-}
-
-// ============================================================
-// FEATURE: Tax Refund Estimator
-// ============================================================
-function renderTaxRefundEstimator() {
-    const card = document.getElementById('taxRefundCard');
-    const content = document.getElementById('taxRefundContent');
-    if (!card || !content) return;
-
-    const salary = parseCurrency(document.getElementById('annualSalary').value);
-    if (salary <= 0) {
-        card.style.display = 'none';
-        return;
-    }
-    card.style.display = '';
-
-    const paychecks = getPaychecks();
-    const filingStatus = document.getElementById('filingStatus').value;
-    const stateCode = document.getElementById('state').value;
-    const limits = getLimits();
-    const w4Extra = parseCurrency(document.getElementById('w4Extra').value);
-
-    // Pre-tax deductions
-    const emp401kPct = parseFloat(document.getElementById('contrib401k').value) || 0;
-    const gross = salary / paychecks;
-    const emp401k = gross * (emp401kPct / 100);
-    const hsaPP = parseCurrency(document.getElementById('hsaPerPaycheck').value);
-    const addIns = parseCurrency(document.getElementById('addInsurance').value);
-    const otherPre = parseCurrency(document.getElementById('otherPreTax').value);
-
-    const preTaxPP = emp401k + hsaPP + addIns + otherPre;
-    const preTaxAnnual = preTaxPP * paychecks;
-    const stdDed = STANDARD_DEDUCTION[filingStatus];
-
-    // Actual tax liability (what you truly owe)
-    const federalTaxableIncome = Math.max(0, salary - preTaxAnnual - stdDed);
-    const actualFederalTax = calcFederalTax(federalTaxableIncome, filingStatus);
-
-    const ficaWages = Math.max(0, salary - hsaPP * paychecks);
-    const fica = calcFICA(ficaWages, limits.ssWageBase);
-
-    const stateTaxableIncome = Math.max(0, salary - preTaxAnnual);
-    const actualStateTax = calcStateTax(stateTaxableIncome, stateCode);
-
-    const waCaresPct = STATE_TAXES[stateCode]?.waCares || 0;
-    const actualWaCares = salary * waCaresPct;
-
-    const actualTotalLiability = actualFederalTax + fica.total + actualStateTax + actualWaCares;
-
-    // Estimated withholding (what your employer takes out, including W-4 extra)
-    const annualW4Extra = w4Extra * paychecks;
-    const estimatedWithholding = actualTotalLiability + annualW4Extra;
-
-    // The difference (positive = refund, negative = owed)
-    // In reality, withholding should approximate liability; W-4 extra is the delta
-    const difference = estimatedWithholding - actualTotalLiability;
-
-    // Determine result type
-    let resultClass, resultEmoji, resultLabel;
-    if (difference > 50) {
-        resultClass = 'refund';
-        resultEmoji = '🎉';
-        resultLabel = 'Estimated Refund';
-    } else if (difference < -50) {
-        resultClass = 'owed';
-        resultEmoji = '⚠️';
-        resultLabel = 'Estimated Amount Owed';
-    } else {
-        resultClass = 'balanced';
-        resultEmoji = '✅';
-        resultLabel = 'Roughly Balanced';
-    }
-
-    // Effective tax rate
-    const effectiveRate = salary > 0 ? (actualTotalLiability / salary * 100) : 0;
-
-    // Marginal rate
-    const brackets = FEDERAL_BRACKETS[filingStatus];
-    let marginalRate = 0;
-    for (const b of brackets) {
-        if (federalTaxableIncome > b.min) marginalRate = b.rate * 100;
-    }
-
-    content.innerHTML = `
-        <div class="refund-estimator">
-            <div class="refund-summary">
-                <div class="refund-stat">
-                    <div class="rs-label">Total Annual Withholding</div>
-                    <div class="rs-value" style="color: var(--red);">${fmt(estimatedWithholding)}</div>
-                    <div class="rs-sub">Taxes + W-4 extra withheld</div>
-                </div>
-                <div class="refund-stat">
-                    <div class="rs-label">Actual Tax Liability</div>
-                    <div class="rs-value" style="color: var(--orange);">${fmt(actualTotalLiability)}</div>
-                    <div class="rs-sub">What you actually owe</div>
-                </div>
-                <div class="refund-stat">
-                    <div class="rs-label">Effective Tax Rate</div>
-                    <div class="rs-value" style="color: var(--text);">${effectiveRate.toFixed(1)}%</div>
-                    <div class="rs-sub">Marginal bracket: ${marginalRate.toFixed(0)}%</div>
-                </div>
-            </div>
-
-            <div class="refund-result ${resultClass}">
-                <div class="rr-label">${resultEmoji} ${resultLabel}</div>
-                <div class="rr-amount">${fmt(Math.abs(difference))}</div>
-                <div class="rr-context">
-                    ${difference > 50 ?
-                        'Your W-4 extra withholding of ' + fmt(w4Extra) + '/paycheck (' + fmt(annualW4Extra) + '/year) results in overwithholding. You may receive this back as a tax refund.' :
-                    difference < -50 ?
-                        'Your current withholding may not cover your full tax liability. Consider increasing W-4 extra withholding by ~' + fmt(Math.abs(difference) / paychecks) + '/paycheck.' :
-                        'Your withholding closely matches your estimated tax liability. No significant refund or payment expected.'}
-                </div>
-            </div>
-
-            <div class="refund-breakdown">
-                <h4>📋 Tax Liability Breakdown</h4>
-                <div class="refund-row">
-                    <span class="rr-key">Federal Income Tax</span>
-                    <span class="rr-val">${fmt(actualFederalTax)}</span>
-                </div>
-                <div class="refund-row">
-                    <span class="rr-key">Social Security (6.2%)</span>
-                    <span class="rr-val">${fmt(fica.ss)}</span>
-                </div>
-                <div class="refund-row">
-                    <span class="rr-key">Medicare (1.45%${ficaWages > 200000 ? ' + 0.9% additional' : ''})</span>
-                    <span class="rr-val">${fmt(fica.medicare)}</span>
-                </div>
-                ${actualStateTax > 0 ? `<div class="refund-row">
-                    <span class="rr-key">State Tax (${STATE_TAXES[stateCode]?.name || stateCode})</span>
-                    <span class="rr-val">${fmt(actualStateTax)}</span>
-                </div>` : ''}
-                ${actualWaCares > 0 ? `<div class="refund-row">
-                    <span class="rr-key">WA Cares Fund</span>
-                    <span class="rr-val">${fmt(actualWaCares)}</span>
-                </div>` : ''}
-                <div class="refund-row" style="border-top: 2px solid var(--border); padding-top: 0.6rem; margin-top: 0.2rem;">
-                    <span class="rr-key" style="font-weight: 700; color: var(--text);">Total Liability</span>
-                    <span class="rr-val" style="font-size: 1rem;">${fmt(actualTotalLiability)}</span>
-                </div>
-                <div class="refund-row">
-                    <span class="rr-key">W-4 Extra Withholding (annual)</span>
-                    <span class="rr-val" style="color: var(--accent-light);">${w4Extra > 0 ? '+' + fmt(annualW4Extra) : '$0.00'}</span>
-                </div>
-            </div>
-
-            <div class="refund-w4-tip">
-                💡 <strong>W-4 Adjustment Tips:</strong><br>
-                ${w4Extra > 0 ?
-                    '• You\'re currently withholding an extra <strong>' + fmt(w4Extra) + '/paycheck</strong> (' + fmt(annualW4Extra) + '/year) via W-4 Line 4(c).<br>' +
-                    '• If you want a smaller refund and larger paychecks, consider reducing your extra withholding.<br>' +
-                    '• To target a $0 refund, set W-4 extra to <strong>$0</strong> (your base withholding already approximates your liability).' :
-                    '• You have no extra W-4 withholding. Your base paycheck withholding should approximate your tax liability.<br>' +
-                    '• If you have additional income (RSUs, freelance, investments), consider adding W-4 extra withholding to avoid an underpayment penalty.<br>' +
-                    '• A common strategy: add extra withholding to match expected RSU/bonus tax, typically 22-37% of supplemental income.'}
-            </div>
-        </div>
-    `;
-}
-
-// ============================================================
-// FEATURE: Toast Notification Helper
-// ============================================================
-function showToast(message, duration) {
-    duration = duration || 3000;
-    const toast = document.getElementById('toast');
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add('show');
-    setTimeout(() => {
-        toast.classList.remove('show');
-    }, duration);
-}
-
-// ============================================================
-// FEATURE: Init Additions
-// ============================================================
-loadTheme();
-loadFromURL();
-renderPresetList();
-
-</script>
 
 
 <div id="whatIfModal" onclick="if(event.target===this)closeWhatIf();">
@@ -4897,6 +2145,14 @@ renderPresetList();
      FEATURE: Toast Container (insert before </body>)
      ============================================================ -->
 <div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="js/tax-data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+<script src="js/debt.js"></script>
+<script src="js/excel-export.js"></script>
+<script src="js/features.js"></script>
 
 </body>
 </html>

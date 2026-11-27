@@ -1,0 +1,279 @@
+/*
+ * Engine tests. Shared by tests/index.html (browser) and tests/run-node.mjs (CI).
+ * Golden values come from the IRS rate tables ("$X plus Y% of the excess over $Z").
+ */
+(function (root) {
+    'use strict';
+    const E = root.BudgetEngine;
+    const TD = root.TAX_DATA;
+    const tests = [];
+    const test = (name, fn) => tests.push({ name, fn });
+
+    function close(actual, expected, tol, msg) {
+        const t = tol === undefined ? 0.01 : tol;
+        if (!(Math.abs(actual - expected) <= t)) throw new Error(`${msg || 'value'}: expected ${expected} ±${t}, got ${actual}`);
+    }
+    function eq(actual, expected, msg) {
+        if (actual !== expected) throw new Error(`${msg || 'value'}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+    function ok(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+    const fed = (year, fs) => TD.FEDERAL[year].brackets.rates[fs];
+    const plan = over => E.computePlan(Object.assign({ year: 2026, salary: 0, state: 'TX', filingStatus: 'single', payFrequency: 24, matchPct: 50 }, over));
+
+    // ---------- Data integrity ----------
+    test('every year has every section with a source and verified date', () => {
+        for (const y of TD.availableYears()) {
+            for (const s of TD.SECTIONS) {
+                const sec = TD.FEDERAL[y][s];
+                ok(sec, `${y} is missing ${s}`);
+                ok(sec.source && sec.verified, `${y}.${s} needs source + verified`);
+            }
+        }
+    });
+
+    test('brackets ascend and run 10% to 37% for all filing statuses', () => {
+        for (const y of TD.availableYears()) {
+            for (const fs of ['single', 'married_jointly', 'married_separately', 'head_of_household']) {
+                const b = fed(y, fs);
+                eq(b.length, 7, `${y} ${fs} bracket count`);
+                eq(b[0][0], 0, `${y} ${fs} first threshold`);
+                eq(b[0][1], 0.10, `${y} ${fs} first rate`);
+                eq(b[6][1], 0.37, `${y} ${fs} top rate`);
+                for (let i = 1; i < b.length; i++) ok(b[i][0] > b[i - 1][0], `${y} ${fs} thresholds ascend`);
+            }
+        }
+    });
+
+    test('state table covers all 50 states + DC', () => {
+        eq(Object.keys(TD.STATES.list).length, 51, 'state count');
+        for (const [code, s] of Object.entries(TD.STATES.list)) {
+            if (s.none) continue;
+            ok(s.single.length && s.married.length, `${code} brackets`);
+            eq(s.std.length, 2, `${code} std`);
+            eq(s.exemption.length, 3, `${code} exemption`);
+        }
+    });
+
+    test('resolveYear falls back per section for future years', () => {
+        const r = TD.resolveYear(2028);
+        eq(r.estimatedSections.length, TD.SECTIONS.length, 'all sections estimated');
+        eq(r.sectionYears.retirement, 2027, 'falls back to 2027');
+        eq(TD.resolveYear(2027).estimatedSections.length, 0, '2027 complete');
+    });
+
+    // ---------- Federal tax tables (golden values) ----------
+    test('2026 tax tables match Rev. Proc. 2025-32', () => {
+        close(E.bracketTax(50400, fed(2026, 'single')), 5800);
+        close(E.bracketTax(105700, fed(2026, 'single')), 17966);
+        close(E.bracketTax(201775, fed(2026, 'single')), 41024);
+        close(E.bracketTax(640600, fed(2026, 'single')), 192979.25);
+        close(E.bracketTax(768700, fed(2026, 'married_jointly')), 206583.50);
+        close(E.bracketTax(384350, fed(2026, 'married_separately')), 103291.75);
+        close(E.bracketTax(640600, fed(2026, 'head_of_household')), 191171);
+        close(E.bracketTax(100000, fed(2026, 'single')), 16712);
+    });
+
+    test('2027 tax tables match Rev. Proc. 2026-35', () => {
+        close(E.bracketTax(109125, fed(2027, 'single')), 18549);
+        close(E.bracketTax(264550, fed(2027, 'single')), 60349);
+        close(E.bracketTax(661375, fed(2027, 'single')), 199237.75);
+        close(E.bracketTax(416650, fed(2027, 'married_jointly')), 84714);
+        close(E.bracketTax(793650, fed(2027, 'married_jointly')), 213290.50);
+        close(E.bracketTax(661350, fed(2027, 'head_of_household')), 197360);
+        close(E.bracketTax(396825, fed(2027, 'married_separately')), 106645.25);
+    });
+
+    test('2027 limits match Notice 2026-66, Rev. Proc. 2026-24 and SSA', () => {
+        const y = TD.FEDERAL[2027];
+        eq(y.retirement.deferral, 25500); eq(y.retirement.total415, 75000);
+        eq(y.retirement.catchUp50, 8500); eq(y.retirement.catchUp60to63, 11750);
+        eq(y.retirement.compLimit, 375000); eq(y.retirement.rothCatchUpWageThreshold, 155000);
+        eq(y.hsa.self, 4500); eq(y.hsa.family, 9000);
+        eq(y.fica.ssWageBase, 192300);
+        eq(y.brackets.standardDeduction.single, 16600); eq(y.brackets.standardDeduction.married_jointly, 33200);
+        eq(y.brackets.standardDeduction.head_of_household, 24925);
+    });
+
+    // ---------- 401(k) ----------
+    test('front-loading caps pre-tax 401(k) at the 402(g) limit in the tax math', () => {
+        const p = plan({ salary: 200000, deferralPct: 30, state: 'WA' });
+        close(p.totals.deferralRegular, 24500);
+        close(p.totals.fedTaxableWages, 175500);
+        eq(p.milestones.deferralMaxed.n, 10, 'maxed on paycheck 10');
+        eq(p.milestones.deferralMaxed.label, 'May 31');
+        close(p.liability.incomeTax, 30854, 0.5);
+        close(p.totals.match, 12250);
+        eq(p.paychecks[10].match, 0, 'match stops with deferrals');
+    });
+
+    test('after-tax fills the 415(c) limit; lost match is detected', () => {
+        const p = plan({ salary: 300000, deferralPct: 50, afterTaxPct: 50 });
+        close(p.totals.total415, 72000);
+        close(p.lostMatch, 0);
+        const q = plan({ salary: 300000, deferralPct: 10, afterTaxPct: 50 });
+        close(q.totals.total415, 72000);
+        ok(q.lostMatch > 1000, 'match lost when after-tax crowds it out');
+        ok(q.lostDeferral > 1000, 'deferrals also blocked by 415(c)');
+        ok(q.warnings.some(w => /crowding out/.test(w)), 'warns about crowd-out');
+    });
+
+    test('catch-up: 50+, 60–63 super catch-up and SECURE 2.0 Roth rule', () => {
+        const a = plan({ salary: 200000, deferralPct: 30, age: 52 });
+        close(a.totals.deferralRegular + a.totals.catchUp, 32500);
+        close(a.totals.roth401k, 8000, 0.01, 'catch-up is Roth above $150k prior-year wages');
+        close(a.totals.preTax401k, 24500);
+        const b = plan({ salary: 200000, deferralPct: 30, age: 61 });
+        close(b.totals.catchUp, 11250);
+        const c = plan({ salary: 120000, deferralPct: 30, age: 52 });
+        close(c.totals.preTax401k, 32500, 0.01, 'catch-up stays pre-tax under the threshold');
+        const d = plan({ salary: 200000, deferralPct: 30, age: 45 });
+        close(d.totals.catchUp, 0);
+    });
+
+    test('401(a)(17) compensation limit stops contributions', () => {
+        const p = plan({ salary: 500000, afterTaxPct: 5 });
+        close(p.totals.afterTax, 18000);
+        ok(p.notes.some(n => /compensation limit/.test(n)));
+    });
+
+    // ---------- Payroll taxes ----------
+    test('Social Security stops at the wage base mid-year', () => {
+        const p = plan({ salary: 250000 });
+        close(p.totals.ss, 184500 * 0.062);
+        eq(p.milestones.ssCapped.n, 18);
+        eq(p.paychecks[18].ss, 0);
+    });
+
+    test('Additional Medicare: withheld over $200k, owed over $250k for MFJ', () => {
+        const p = plan({ salary: 300000, filingStatus: 'married_jointly' });
+        close(p.totals.addlMedicare, 900);
+        close(p.liability.addlMedicare, 450);
+        ok(p.refund.drivers.some(d => /Additional Medicare/.test(d.label) && Math.abs(d.amount - 450) < 1));
+    });
+
+    test('WA Cares and WA Paid Leave (2027 rates)', () => {
+        const p = plan({ year: 2027, salary: 100000, state: 'WA' });
+        close(p.totals.programs.waCares, 580);
+        close(p.totals.programs.waPfml, 100000 * 0.012 * 0.707);
+        const q = plan({ year: 2027, salary: 100000, state: 'WA', waCaresExempt: true });
+        eq(q.totals.programs.waCares, undefined, 'exempt removes WA Cares');
+    });
+
+    // ---------- Withholding vs. liability ----------
+    test('steady salary: withholding matches liability (no phantom refund)', () => {
+        close(plan({ salary: 120000, deferralPct: 6 }).refund.federal, 0, 1);
+        close(plan({ salary: 200000, deferralPct: 30 }).refund.federal, 0, 1);
+    });
+
+    test('W-4 extra withholding becomes a refund', () => {
+        close(plan({ salary: 120000, w4Extra: 100 }).refund.federal, 2400, 1);
+    });
+
+    test('2025 withholding tables used the pre-law standard deduction', () => {
+        close(plan({ year: 2025, salary: 100000 }).refund.federal, 750 * 0.22, 1);
+    });
+
+    test('RSUs withheld at 22% in a higher bracket leave a balance due', () => {
+        const p = plan({ salary: 200000, rsuAnnual: 100000 });
+        ok(p.refund.federal < -5000, `expected to owe, got ${p.refund.federal}`);
+        eq(p.supplemental.length, 4);
+        close(p.cash.annualTakeHome, p.totals.paycheckTakeHome, 0.01, 'RSUs are not cash by default');
+        ok(p.milestones.ssCapped.n < 18, 'RSU wages reach the SS cap sooner');
+    });
+
+    test('bonus: 22% supplemental withholding, paid as cash in its month', () => {
+        const p = plan({ salary: 100000, bonusAnnual: 20000, bonusMonth: 9, bonus401k: false });
+        const b = p.supplemental[0];
+        close(b.fedWithholding, 4400);
+        eq(b.month, 8);
+        close(p.monthly[8].supplementalCash, b.net);
+    });
+
+    // ---------- Deductions & credits ----------
+    test('child tax credit with phase-out', () => {
+        close(plan({ salary: 150000, filingStatus: 'married_jointly', children: 2 }).liability.credits.childTaxCredit, 4400);
+        const p = plan({ salary: 450000, filingStatus: 'married_jointly', children: 2 });
+        close(p.liability.credits.childTaxCredit, 1900);
+        ok(p.refund.drivers.some(d => /phase-out/.test(d.label) && Math.abs(d.amount + 2500) < 1), 'W-4 over-claim shows as a driver');
+    });
+
+    test('refundable credit counts unused other-dependent credit (Schedule 8812)', () => {
+        const p = plan({ salary: 35000, filingStatus: 'head_of_household', children: 1, otherDependents: 1 });
+        close(p.liability.ordinaryTax, 1085);
+        close(p.liability.credits.total, 2700);
+        close(p.liability.credits.refundable, 1615);
+    });
+
+    test('absurd years are clamped and cash-flow phases split by paycheck', () => {
+        eq(E.computePlan({ year: 300000, salary: 50000, payFrequency: 26 }).year, new Date().getFullYear());
+        const p = plan({ salary: 100000, deferralPct: 25.6 });
+        ok(p.milestones.contributionsEnd && p.milestones.contributionsEnd.n === 23, 'max-out in December');
+        eq(p.cash.phase2Paychecks, 1);
+        ok(p.cash.phase2Average > p.cash.phase1Average, 'phase 2 has real take-home');
+    });
+
+    test('senior deduction with phase-out', () => {
+        close(plan({ salary: 70000, age: 66 }).liability.senior, 6000);
+        close(plan({ salary: 100000, age: 66 }).liability.senior, 4500);
+        close(plan({ salary: 100000, age: 66 }).liability.standard, 16100 + 2050);
+    });
+
+    test('itemizing with state income tax counted toward the SALT cap', () => {
+        const p = plan({ salary: 300000, state: 'CA', itemized: { mortgage: 20000 } });
+        ok(p.liability.useItemized, 'itemizes');
+        ok(p.liability.saltAllowed <= p.liability.saltCap + 0.01);
+        ok(p.liability.saltPaid > 20000, 'CA income tax flows into SALT');
+    });
+
+    // ---------- State tax ----------
+    test('state income tax uses 2026 brackets', () => {
+        close(E.stateIncomeTax('CA', 100000, 'single', 0), 5070.42, 0.05);
+        eq(E.stateIncomeTax('WA', 100000, 'single', 0), 0);
+        eq(E.stateIncomeTax('TX', 100000, 'single', 0), 0);
+        close(E.stateIncomeTax('PA', 100000, 'single', 0), 3070);
+        const pa = plan({ salary: 100000, deferralPct: 10, state: 'PA' });
+        close(pa.totals.stateTaxableWages, 100000, 0.01, 'PA taxes 401(k) deferrals');
+    });
+
+    // ---------- HSA / FSA / ESPP ----------
+    test('HSA family + 55 catch-up, employer money reserved', () => {
+        const p = plan({ year: 2027, salary: 120000, age: 56, hsaCoverage: 'family', hsaPerPaycheck: 500, hsaEmployerAnnual: 500 });
+        eq(p.limits.hsa, 10000);
+        close(p.totals.hsaEmployee, 9500);
+        close(p.totals.hsaEmployer, 500);
+    });
+
+    test('ESPP $25k purchase cap and dependent-care FSA limit', () => {
+        close(plan({ salary: 250000, esppPct: 15, esppDiscountPct: 10 }).totals.espp, 22500);
+        close(plan({ salary: 100000, filingStatus: 'married_separately', dcfsaAnnual: 7500 }).totals.dcfsa, 3750);
+    });
+
+    // ---------- Pay schedules & cash flow ----------
+    test('every pay frequency maps paychecks to real months', () => {
+        for (const n of [12, 24, 26, 52]) {
+            const p = plan({ salary: 120000, deferralPct: 20, payFrequency: n });
+            eq(p.paychecks.length, n, `${n} paychecks`);
+            ok(p.paychecks.every(c => c.date.getFullYear() === 2026), `${n} dates inside the year`);
+            ok(p.monthly.every(m => m.paychecks >= 1), `${n}: every month has a paycheck`);
+            const monthSum = p.monthly.reduce((s, m) => s + m.paycheckTakeHome, 0);
+            close(monthSum, p.totals.paycheckTakeHome, 0.01, `${n}: months add up`);
+        }
+    });
+
+    test('inputs are sanitized', () => {
+        const p = E.computePlan({ year: 2026, salary: -5, payFrequency: 7, deferralPct: 'abc' });
+        eq(p.payFrequency, 24);
+        eq(p.totals.gross, 0);
+    });
+
+    function run() {
+        const results = [];
+        for (const t of tests) {
+            try { t.fn(); results.push({ name: t.name, ok: true }); }
+            catch (e) { results.push({ name: t.name, ok: false, error: e.message }); }
+        }
+        return results;
+    }
+
+    root.BUDGET_TESTS = { tests, run };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

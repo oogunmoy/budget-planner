@@ -1,0 +1,32 @@
+name: Tax data freshness
+
+# Weekly in the months the IRS/SSA publish next year's figures (HSA in May; brackets,
+# 401(k)/IRA limits and the Social Security wage base Oct–Nov), plus January as a backstop.
+on:
+  schedule:
+    - cron: '0 16 * 1,5,10,11,12 1'
+  workflow_dispatch:
+    inputs:
+      target_year:
+        description: 'Year to check (defaults to next year from May onward)'
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Engine tests
+        run: node tests/run-node.mjs
+      - name: Check for new IRS/SSA figures
+        run: node scripts/check-tax-updates.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_YEAR: ${{ inputs.target_year }}
