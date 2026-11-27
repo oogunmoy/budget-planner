@@ -619,7 +619,9 @@ function init() {
     try { view = localStorage.getItem('bb-view') || 'overview'; } catch (e) { /* storage unavailable */ }
     showView(currentPlan && currentPlan.inputs.salary > 0 ? view : (view === 'overview' ? 'overview' : view));
     registerServiceWorker();
-    if (window.BBSync) BBSync.start();
+    if (window.AppLock) AppLock.init();
+    // Sync starts once the app is unlocked (right away when app lock is off)
+    if (window.BBSync) (window.AppLock ? AppLock.whenUnlocked : (fn => fn()))(() => BBSync.start());
 }
 
 init();

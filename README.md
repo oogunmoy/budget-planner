@@ -78,6 +78,7 @@ To allow work or school accounts as well, choose "Any Entra ID tenant + personal
 | `js/app.js` | Reads the form, runs the engine, renders the views |
 | `js/debt.js`, `js/excel-export.js`, `js/features.js` | Debt planner, Excel export, presets/share/What-If/theme/autosave/start-up |
 | `js/sync-config.js`, `js/sync-core.js`, `js/sync.js`, `auth.html` | OneDrive sync: settings, merge rules, sign-in + Graph calls, sign-in landing page |
+| `js/lock.js` | App lock (device passkey: Face ID, fingerprint, Windows Hello, PIN) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Installable app + offline support |
 | `tests/` | Engine and sync tests — open `tests/index.html`, or `node tests/run-node.mjs` |
 | `scripts/check-tax-updates.mjs` | Checks irs.gov for newly published figures (used by the workflow) |
@@ -86,7 +87,7 @@ No build step. ExcelJS is loaded from a CDN only when you export, and Microsoft'
 
 ## Privacy
 
-Your plan is autosaved in this browser's local storage so it's there next time; saved plans are too. With **OneDrive sync** on, the same data is also kept in your own OneDrive (see above) and nowhere else. Without it, use **Download backup** (Data & settings) for a JSON file with the current plan and every saved plan — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start over** in Settings clears the autosave.
+Your plan is autosaved in this browser's local storage so it's there next time; saved plans are too. With **OneDrive sync** on, the same data is also kept in your own OneDrive (see above) and nowhere else. The published site itself holds no one's numbers — a visitor just gets an empty planner. To keep people who use your phone or computer out, turn on **App lock** (Data & settings): Budget Builder then asks for Face ID, fingerprint, Windows Hello or the device PIN when it opens and after it's been in the background (a passkey on that device; nothing leaves it). It's a privacy screen, not encryption, so keep a screen lock on the device too. If you can't unlock, **Erase this device's copy** clears the browser's data and the next Microsoft sign-in asks for your password. Without sync, use **Download backup** (Data & settings) for a JSON file with the current plan and every saved plan — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start over** in Settings clears the autosave.
 
 ## Limitations
 

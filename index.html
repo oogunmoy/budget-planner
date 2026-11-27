@@ -15,6 +15,8 @@
         var mode = localStorage.getItem('bb-theme') || 'system';
         var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        // App lock: hide everything before first paint until the device unlock succeeds
+        try { if (localStorage.getItem('bb-lock')) document.documentElement.classList.add('locked'); } catch (e) { /* storage unavailable */ }
     })();
 </script>
 <link rel="stylesheet" href="css/styles.css">
@@ -36,6 +38,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19h10.5a4.5 4.5 0 0 0 .6-8.96A6.5 6.5 0 0 0 5.6 9.1 5 5 0 0 0 7 19z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></symbol>
     <symbol id="i-compare" viewBox="0 0 24 24"><path d="M7 4v12M7 16l-3-3M7 16l3-3M17 20V8M17 8l-3 3M17 8l3 3"/></symbol>
@@ -98,6 +101,7 @@
                     <select id="taxYear" class="year-select" onchange="onYearChange();" title="Tax year" aria-label="Tax year"></select>
                     <button class="btn ghost" onclick="openWhatIf();" title="Compare a what-if scenario"><svg class="icon"><use href="#i-compare"/></svg><span class="label">What-if</span></button>
                     <button class="btn ghost" onclick="copyShareLink();" title="Copy a link to this plan"><svg class="icon"><use href="#i-share"/></svg><span class="label">Share</span></button>
+                    <button class="btn ghost icon-only hidden" id="lockNowBtn" title="Lock now" aria-label="Lock now"><svg class="icon"><use href="#i-lock"/></svg></button>
                     <button class="btn ghost icon-only" onclick="cycleTheme();" id="themeBtn" title="Switch light/dark"><svg class="icon"><use href="#i-moon"/></svg></button>
                 </div>
             </div>
@@ -794,6 +798,14 @@
                             </div>
                             <div class="panel-body" id="syncContent"></div>
                         </div>
+                        <div class="panel" id="lockPanel">
+                            <div class="panel-head">
+                                <div class="panel-icon green"><svg class="icon"><use href="#i-lock"/></svg></div>
+                                <div><div class="panel-title">App lock</div><div class="panel-desc">Face ID, fingerprint, Windows Hello or device PIN</div></div>
+                                <span class="panel-meta" id="lockStatusMeta"></span>
+                            </div>
+                            <div class="panel-body" id="lockContent"></div>
+                        </div>
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-share"/></svg></div>
@@ -938,6 +950,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<div class="lock-screen" id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle" hidden>
+    <div class="lock-card">
+        <div class="brand-mark lock-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
+        <h1 id="lockTitle">Budget Builder is locked</h1>
+        <p>Unlock with Face ID, fingerprint, Windows Hello or your device PIN.</p>
+        <button type="button" class="btn primary" id="unlockBtn">Unlock</button>
+        <div class="lock-msg" id="lockMsg" role="alert"></div>
+        <button type="button" class="btn ghost small lock-reset" id="lockReset">Can't unlock? Erase this device's copy</button>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
 <script src="js/tax-data.js"></script>
 <script src="js/engine.js"></script>
@@ -948,6 +971,7 @@
 <script src="js/sync-config.js"></script>
 <script src="js/sync-core.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/lock.js"></script>
 <script src="js/features.js"></script>
 </body>
 </html>

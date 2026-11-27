@@ -136,15 +136,18 @@
     async function signIn() {
         if (!configured()) return;
         setStatus('signing-in');
+        // After "Erase this device's copy", make the next sign-in ask for the password
+        let prompt = 'select_account';
+        try { if (localStorage.getItem('bb-fresh-login') === '1') prompt = 'login'; } catch (e) { /* storage unavailable */ }
         try {
             const app = await getPca();
             let result;
             try {
-                result = await app.loginPopup({ scopes: SCOPES, prompt: 'select_account' });
+                result = await app.loginPopup({ scopes: SCOPES, prompt });
             } catch (e) {
                 if (e && (e.errorCode === 'popup_window_error' || e.errorCode === 'empty_window_error')) {
                     // Popups blocked (common in installed apps on phones): go the long way round
-                    await app.loginRedirect({ scopes: SCOPES, prompt: 'select_account', redirectUri: appBase });
+                    await app.loginRedirect({ scopes: SCOPES, prompt, redirectUri: appBase });
                     return;
                 }
                 throw e;
@@ -173,6 +176,7 @@
     }
 
     function onSignedIn(acc) {
+        try { localStorage.removeItem('bb-fresh-login'); } catch (e) { /* storage unavailable */ }
         account = acc;
         if (pca && acc) pca.setActiveAccount(acc);
         syncNow();

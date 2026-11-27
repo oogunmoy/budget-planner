@@ -4,7 +4,7 @@
  * falling back to the cached copy when offline.
  * Bump CACHE when the file list changes.
  */
-const CACHE = 'budget-builder-v4';
+const CACHE = 'budget-builder-v5';
 const SHELL = [
     './',
     'index.html',
@@ -19,6 +19,7 @@ const SHELL = [
     'js/sync-config.js',
     'js/sync-core.js',
     'js/sync.js',
+    'js/lock.js',
     'js/features.js',
     'manifest.webmanifest',
     'icons/icon.svg',
