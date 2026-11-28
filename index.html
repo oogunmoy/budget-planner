@@ -118,6 +118,7 @@
 
             <!-- ===================== Overview ===================== -->
             <section class="view" id="view-overview" data-title="Overview" data-sub="Your paycheck, taxes and budget at a glance">
+                <div class="alerts hidden" id="stockBanner"></div>
                 <div class="alerts hidden" id="dataBanner"></div>
 
                 <div class="hero" id="overviewEmpty">
@@ -769,6 +770,13 @@
                         <div id="cashflowContent"></div>
                     </div>
                 </div>
+                <div class="panel hidden" id="stockCard">
+                    <div class="panel-head">
+                        <div class="panel-icon amber"><svg class="icon"><use href="#i-calendar"/></svg></div>
+                        <div><div class="panel-title">Stock sales</div><div class="panel-desc" id="stockDesc">When your RSU and ESPP shares are ready to sell</div></div>
+                    </div>
+                    <div class="panel-body" id="stockContent"></div>
+                </div>
                 <div class="panel" id="scheduleCard">
                     <div class="panel-head">
                         <div class="panel-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
@@ -968,6 +976,7 @@
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
 <script src="js/tax-data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/reminders.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/app.js"></script>
 <script src="js/debt.js"></script>

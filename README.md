@@ -14,7 +14,7 @@ A paycheck, tax and budget planner that works out every paycheck of the year —
 | **Budget** | Bills, Spending, Savings goals and **Giving** — monthly, against your average take-home |
 | **Debt** | Avalanche vs. snowball and target payoff dates using your monthly surplus |
 | **Taxes** | What's withheld vs. what you'll owe, with the reasons (RSUs withheld at 22%, two incomes on a joint return, Additional Medicare, credit phase-outs…), a withholding check (what to put on W-4 line 4(c) for the refund you want, the rest-of-year amount, and the underpayment-penalty safe harbor), plus itemized deductions |
-| **Cash flow** | Month-by-month surplus with a running balance, the before/after max-out comparison, and a table of every paycheck |
+| **Cash flow** | Month-by-month surplus with a running balance, the before/after max-out comparison, a table of every paycheck, and **stock sales**: when your RSU and ESPP shares are ready to sell each quarter and what they bring in after tax, with a reminder on the Overview and a calendar file (.ics) so your phone's calendar reminds you every quarter |
 | **Data & settings** | Tax figures with sources and check dates, your years and optional saved copies, OneDrive sync, app lock, backup/restore file, share links, Excel export, theme, install |
 
 ### Works for any W-2 job
@@ -74,13 +74,14 @@ To allow work or school accounts as well, choose "Any Entra ID tenant + personal
 | `css/styles.css` | Design system (light/dark/system themes, responsive, print) |
 | `js/tax-data.js` | **Every number that changes by year** |
 | `js/engine.js` | Calculation engine — one paycheck-by-paycheck simulation used by every view (no DOM) |
+| `js/reminders.js` | Quarterly stock-sale schedule (RSU + ESPP) and the calendar file for reminders (no DOM) |
 | `js/charts.js` | Small SVG charts, no dependencies |
 | `js/app.js` | Reads the form, runs the engine, renders the views |
 | `js/debt.js`, `js/excel-export.js`, `js/features.js` | Debt planner, Excel export, presets/share/What-If/theme/autosave/start-up |
 | `js/sync-config.js`, `js/sync-core.js`, `js/sync.js`, `auth.html` | OneDrive sync: settings, merge rules, sign-in + Graph calls, sign-in landing page |
 | `js/lock.js` | App lock (device passkey: Face ID, fingerprint, Windows Hello, PIN) |
 | `manifest.webmanifest`, `sw.js`, `icons/` | Installable app + offline support |
-| `tests/` | Engine and sync tests — open `tests/index.html`, or `node tests/run-node.mjs` |
+| `tests/` | Engine, sync and stock-sale reminder tests — open `tests/index.html`, or `node tests/run-node.mjs` |
 | `scripts/check-tax-updates.mjs` | Checks irs.gov for newly published figures (used by the workflow) |
 
 No build step. ExcelJS is loaded from a CDN only when you export, and Microsoft's sign-in library (MSAL.js, pinned with an integrity hash) only when you use sync.

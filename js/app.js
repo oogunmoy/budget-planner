@@ -407,6 +407,7 @@ function calculate() {
     renderBudget(plan);
     renderTaxes(plan);
     renderCashFlow(plan);
+    renderStockSales(plan);
     renderSettingsData(plan);
     if (typeof analyzeDebt === 'function') analyzeDebt();
     if (typeof scheduleAutosave === 'function') scheduleAutosave();
@@ -976,6 +977,73 @@ function renderPaycheckSchedule(plan) {
             <td>${fmt(T.hsaEmployee + T.healthFsa + T.dcfsa + T.healthPremiums + T.customPreTax + T.customSection125 + T.espp + T.customPostTax + T.charityPayroll)}</td>
             <td class="th-cell">${fmt(T.paycheckTakeHome + T.supplementalNet)}</td></tr></tfoot>
     </table></div>`;
+}
+
+// ============================================================
+// Stock sales — quarterly reminders to sell RSU + ESPP shares
+// ============================================================
+// Sales already marked done on this device (e.g. "2027-Q1"), so the Overview stops reminding
+function readStockSold() {
+    try { return JSON.parse(localStorage.getItem('bb-stock-sold') || '[]') || []; } catch (e) { return []; }
+}
+function markStockSold(key) {
+    const done = readStockSold().filter(k => k !== key).concat(key).slice(-12);
+    try { localStorage.setItem('bb-stock-sold', JSON.stringify(done)); } catch (e) { /* storage unavailable */ }
+    if (currentPlan) renderStockSales(currentPlan);
+}
+
+function renderStockSales(plan) {
+    const sales = plan.inputs.salary > 0 ? StockReminders.saleSchedule(plan) : [];
+    const banner = $('stockBanner');
+    show('stockCard', sales.length > 0);
+    if (!sales.length) {
+        banner.innerHTML = '';
+        banner.classList.add('hidden');
+        return;
+    }
+    const total = sales.reduce((a, s) => a + s.total, 0);
+    const hasRsu = sales.some(s => s.rsu >= 1), hasEspp = sales.some(s => s.espp >= 1);
+    const when = s => BudgetEngine.fmtDate(s.date) + (s.date.getFullYear() !== plan.year ? ', ' + s.date.getFullYear() : '');
+    $('stockDesc').textContent = `${sales.length} sale${sales.length === 1 ? '' : 's'} for ${plan.year} · about ${fmt0(total)} after tax`;
+
+    const rows = sales.map(s => `<tr><td>${s.key}</td><td>${when(s)}</td><td style="text-align: left;">${escapeHTML(s.what)}</td>
+        ${hasRsu ? `<td>${s.rsu >= 1 ? fmt0(s.rsu) : '—'}</td>` : ''}${hasEspp ? `<td>${s.espp >= 1 ? fmt0(s.espp) : '—'}</td>` : ''}<td class="th-cell">${fmt0(s.total)}</td></tr>`).join('');
+    const notes = [];
+    if (hasRsu && !plan.inputs.rsuAsCash) notes.push(`Cash flow doesn't count your RSUs yet — turn on <strong>I sell shares at vest</strong> on Income if you sell them.`);
+    if (hasEspp) notes.push(`ESPP amounts assume you sell right away; the ${plan.inputs.esppDiscountPct}% discount is taxed as income at about ${pct(plan.liability.marginalRate, 0)}. Cash flow doesn't add ESPP sales on its own — include them in <strong>Other take-home income</strong> on Income (about ${fmt0(sales.reduce((a, s) => a + s.espp, 0) / 12)}/month).`);
+    $('stockContent').innerHTML = `
+        <div class="table-wrap" style="max-height: none;"><table class="table">
+            <thead><tr><th>Quarter</th><th>Sell on</th><th style="text-align: left;">What's ready</th>${hasRsu ? '<th>RSUs</th>' : ''}${hasEspp ? '<th>ESPP</th>' : ''}<th>After tax</th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table></div>
+        ${notes.map(n => `<div class="hint" style="margin-top: 0.6rem;">${n}</div>`).join('')}
+        <div class="btn-row" style="margin-top: 0.9rem;">
+            <button class="btn primary" onclick="downloadStockReminders();">${icon('calendar')}<span>Add reminders to my calendar</span></button>
+        </div>
+        <div class="hint" style="margin-top: 0.5rem;">Downloads a calendar file with one reminder per quarter at 9:00 AM, repeating every year, so your phone's calendar alerts you. On iPhone or Mac, open the file to add them; for Google Calendar, import it at calendar.google.com › Settings › Import &amp; export. The reminders include these estimates — download again when your numbers change.</div>`;
+
+    const now = new Date();
+    const done = readStockSold();
+    const due = Math.abs(plan.year - now.getFullYear()) <= 1 ? StockReminders.dueSales(sales, now).filter(s => !done.includes(s.dueKey)) : [];
+    banner.innerHTML = due.map(s => alertBox('info', `<strong>Time to sell your ${s.key} stock</strong> (${BudgetEngine.fmtDate(s.dueDate)}): ${escapeHTML(s.what)} — about <strong>${fmt0(s.total)}</strong> after tax.
+        <button class="btn small" style="margin-left: 0.5rem;" onclick="markStockSold('${s.dueKey}');">Done</button>`)).join('');
+    banner.classList.toggle('hidden', !due.length);
+}
+
+function downloadStockReminders() {
+    if (!currentPlan) return;
+    const sales = StockReminders.saleSchedule(currentPlan);
+    if (!sales.length) return;
+    const appUrl = /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : '';
+    const blob = new Blob([StockReminders.buildIcs(sales, { appUrl })], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'stock-sale-reminders.ics';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (typeof showToast === 'function') showToast('Calendar file downloaded — open it to add the reminders', 4000);
 }
 
 // ============================================================
