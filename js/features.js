@@ -681,7 +681,7 @@ function loadFromURL() {
                 unmarkPlanDeleted(name);
                 markSyncDirty();
                 openYear(y, true);
-                showToast(`You already have ${y} numbers, so the shared plan is kept as the saved copy "${name}" (Settings › Saved copies)`, 7000);
+                showToast(`You already have ${y} numbers, so the shared plan is kept as the saved copy "${name}" (Settings › Saved Copies)`, 7000);
             }
             return true;
         }
@@ -765,7 +765,7 @@ function restoreBackup(input) {
         try { localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted)); } catch (e) { /* storage unavailable */ }
         openYear(openYearNumber(), true);
         markSyncDirty();
-        showToast(`Restored ${years} year${years === 1 ? '' : 's'} and ${copies} saved cop${copies === 1 ? 'y' : 'ies'}${copies ? ' — use a copy for a year from Settings › Saved copies' : ''}`, 6000);
+        showToast(`Restored ${years} year${years === 1 ? '' : 's'} and ${copies} saved cop${copies === 1 ? 'y' : 'ies'}${copies ? ' — use a copy for a year from Settings › Saved Copies' : ''}`, 6000);
     }).catch(() => showToast("That file isn't a Budget Builder backup")).finally(done);
 }
 

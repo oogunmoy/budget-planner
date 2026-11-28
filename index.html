@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Budget Builder — paycheck, taxes & budget planner</title>
+<title>Budget Builder — Paycheck, Taxes & Budget Planner</title>
 <meta name="description" content="Plan your paycheck, 401(k), HSA, taxes and monthly budget with up-to-date IRS limits. Runs entirely in your browser.">
 <meta name="theme-color" content="#4a3cd6">
 <link rel="manifest" href="manifest.webmanifest">
@@ -67,7 +67,7 @@
             <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 19v-6M10 19V9M15 19v-4M20 19V5"/></svg></div>
             <div>
                 <div class="brand-name">Budget Builder</div>
-                <div class="brand-sub">Paycheck & budget planner</div>
+                <div class="brand-sub">Paycheck & Budget Planner</div>
             </div>
         </div>
         <nav class="nav" id="nav">
@@ -79,7 +79,7 @@
             <button class="nav-item" data-view="debt"><svg class="icon"><use href="#i-debt"/></svg><span>Debt</span></button>
             <div class="nav-label">Results</div>
             <button class="nav-item" data-view="taxes"><svg class="icon"><use href="#i-taxes"/></svg><span>Taxes</span><span class="nav-badge hidden" id="taxBadge"></span></button>
-            <button class="nav-item" data-view="cashflow"><svg class="icon"><use href="#i-cashflow"/></svg><span>Cash flow</span></button>
+            <button class="nav-item" data-view="cashflow"><svg class="icon"><use href="#i-cashflow"/></svg><span>Cash Flow</span></button>
             <div class="nav-label">More</div>
             <button class="nav-item" data-view="settings"><svg class="icon"><use href="#i-settings"/></svg><span>Settings</span></button>
         </nav>
@@ -139,7 +139,7 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon green"><svg class="icon"><use href="#i-income"/></svg></div>
-                                <div><div class="panel-title">Where your paycheck goes</div><div class="panel-desc" id="donutDesc">First paycheck of the year</div></div>
+                                <div><div class="panel-title">Where Your Paycheck Goes</div><div class="panel-desc" id="donutDesc">First paycheck of the year</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="donut-wrap">
@@ -151,7 +151,7 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
-                                <div><div class="panel-title">Your year at a glance</div><div class="panel-desc" id="glanceDesc"></div></div>
+                                <div><div class="panel-title">Your Year at a Glance</div><div class="panel-desc" id="glanceDesc"></div></div>
                             </div>
                             <div class="panel-body"><div class="stat-list" id="glanceList"></div></div>
                         </div>
@@ -160,7 +160,7 @@
                     <div class="panel">
                         <div class="panel-head">
                             <div class="panel-icon blue"><svg class="icon"><use href="#i-trend"/></svg></div>
-                            <div><div class="panel-title">Take-home, paycheck by paycheck</div><div class="panel-desc">Changes when your 401(k) maxes out or you pass the Social Security wage base</div></div>
+                            <div><div class="panel-title">Take-Home, Paycheck by Paycheck</div><div class="panel-desc">Changes when your 401(k) maxes out or you pass the Social Security wage base</div></div>
                         </div>
                         <div class="panel-body">
                             <div class="chart" id="takeHomeChart"></div>
@@ -172,14 +172,14 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon amber"><svg class="icon"><use href="#i-alert"/></svg></div>
-                                <div><div class="panel-title">Things to know</div><div class="panel-desc">Warnings and tips for your situation</div></div>
+                                <div><div class="panel-title">Things to Know</div><div class="panel-desc">Warnings and tips for your situation</div></div>
                             </div>
                             <div class="panel-body"><div class="alerts" id="planNotes"></div></div>
                         </div>
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon green"><svg class="icon"><use href="#i-cashflow"/></svg></div>
-                                <div><div class="panel-title">Monthly cash flow</div><div class="panel-desc">Take-home minus your monthly budget</div></div>
+                                <div><div class="panel-title">Monthly Cash Flow</div><div class="panel-desc">Take-home minus your monthly budget</div></div>
                                 <button class="btn small panel-meta" onclick="showView('cashflow')">Details</button>
                             </div>
                             <div class="panel-body"><div class="chart" id="cashflowMini"></div></div>
@@ -264,7 +264,7 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon amber"><svg class="icon"><use href="#i-gift"/></svg></div>
-                                <div><div class="panel-title">Extra pay</div><div class="panel-desc">Turn on what applies to you</div></div>
+                                <div><div class="panel-title">Extra Pay</div><div class="panel-desc">Turn on what applies to you</div></div>
                             </div>
                             <div class="panel-body">
                                 <label class="toggle-row"><input type="checkbox" class="switch" id="hasBonus" onchange="calculate();"> Cash bonus</label>
@@ -390,7 +390,7 @@
                     <div class="panel sticky">
                         <div class="panel-head">
                             <div class="panel-icon green"><svg class="icon"><use href="#i-taxes"/></svg></div>
-                            <div><div class="panel-title">Paycheck preview</div><div class="panel-desc" id="previewDesc">Your first paycheck</div></div>
+                            <div><div class="panel-title">Paycheck Preview</div><div class="panel-desc" id="previewDesc">Your first paycheck</div></div>
                         </div>
                         <div class="panel-body"><div class="stat-list" id="paycheckPreview"></div></div>
                     </div>
@@ -402,16 +402,16 @@
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon"><svg class="icon"><use href="#i-benefits"/></svg></div>
-                        <div><div class="panel-title">What comes out of your paycheck?</div><div class="panel-desc">Pick what you have — everything else stays out of the way.</div></div>
+                        <div><div class="panel-title">What Comes Out of Your Paycheck?</div><div class="panel-desc">Pick what you have — everything else stays out of the way.</div></div>
                     </div>
                     <div class="panel-body">
                         <div class="chips" id="featureChips">
-                            <label class="chip"><input type="checkbox" id="has401k" checked onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Retirement plan</label>
-                            <label class="chip"><input type="checkbox" id="hasHealth" checked onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Health insurance</label>
+                            <label class="chip"><input type="checkbox" id="has401k" checked onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Retirement Plan</label>
+                            <label class="chip"><input type="checkbox" id="hasHealth" checked onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Health Insurance</label>
                             <label class="chip"><input type="checkbox" id="hasHsa" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>HSA</label>
                             <label class="chip"><input type="checkbox" id="hasFsa" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>FSA</label>
-                            <label class="chip"><input type="checkbox" id="hasEspp" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Stock purchase (ESPP)</label>
-                            <label class="chip"><input type="checkbox" id="hasCustom" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Other deductions</label>
+                            <label class="chip"><input type="checkbox" id="hasEspp" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Stock Purchase (ESPP)</label>
+                            <label class="chip"><input type="checkbox" id="hasCustom" onchange="calculate();"><span class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Other Deductions</label>
                         </div>
                     </div>
                 </div>
@@ -421,7 +421,7 @@
                         <div class="panel" id="panel401k">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-trend"/></svg></div>
-                                <div><div class="panel-title">Retirement plan</div><div class="panel-desc">401(k), 403(b), 457 or TSP</div></div>
+                                <div><div class="panel-title">Retirement Plan</div><div class="panel-desc">401(k), 403(b), 457 or TSP</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="fields">
@@ -462,7 +462,7 @@
                         <div class="panel" id="panelHealth">
                             <div class="panel-head">
                                 <div class="panel-icon red"><svg class="icon"><use href="#i-heart"/></svg></div>
-                                <div><div class="panel-title">Health insurance</div><div class="panel-desc">Medical, dental and vision premiums are pre-tax (Section 125)</div></div>
+                                <div><div class="panel-title">Health Insurance</div><div class="panel-desc">Medical, dental and vision premiums are pre-tax (Section 125)</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="fields">
@@ -477,7 +477,7 @@
                         <div class="panel" id="panelHsa">
                             <div class="panel-head">
                                 <div class="panel-icon green"><svg class="icon"><use href="#i-benefits"/></svg></div>
-                                <div><div class="panel-title">Health savings account (HSA)</div><div class="panel-desc">Needs a high-deductible health plan</div></div>
+                                <div><div class="panel-title">Health Savings Account (HSA)</div><div class="panel-desc">Needs a high-deductible health plan</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="fields">
@@ -504,7 +504,7 @@
                         <div class="panel" id="panelFsa">
                             <div class="panel-head">
                                 <div class="panel-icon blue"><svg class="icon"><use href="#i-benefits"/></svg></div>
-                                <div><div class="panel-title">Flexible spending accounts (FSA)</div><div class="panel-desc">Use-it-or-lose-it accounts for health or dependent care</div></div>
+                                <div><div class="panel-title">Flexible Spending Accounts (FSA)</div><div class="panel-desc">Use-it-or-lose-it accounts for health or dependent care</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="fields">
@@ -523,7 +523,7 @@
                         <div class="panel" id="panelEspp">
                             <div class="panel-head">
                                 <div class="panel-icon amber"><svg class="icon"><use href="#i-trend"/></svg></div>
-                                <div><div class="panel-title">Employee stock purchase plan</div><div class="panel-desc" id="esppAmount">After-tax; capped by the $25,000 purchase limit</div></div>
+                                <div><div class="panel-title">Employee Stock Purchase Plan</div><div class="panel-desc" id="esppAmount">After-tax; capped by the $25,000 purchase limit</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="fields">
@@ -548,7 +548,7 @@
                         <div class="panel" id="panelCustom">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-pen"/></svg></div>
-                                <div><div class="panel-title">Other payroll deductions</div><div class="panel-desc">Life/disability insurance, commuter, union dues, payroll giving…</div></div>
+                                <div><div class="panel-title">Other Payroll Deductions</div><div class="panel-desc">Life/disability insurance, commuter, union dues, payroll giving…</div></div>
                             </div>
                             <div class="panel-body">
                                 <div id="customDeductionList"></div>
@@ -562,21 +562,21 @@
                         <div class="panel" id="frontloadCard">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-trend"/></svg></div>
-                                <div><div class="panel-title">Retirement tracker</div><div class="panel-desc" id="frontloadDesc"></div></div>
+                                <div><div class="panel-title">Retirement Tracker</div><div class="panel-desc" id="frontloadDesc"></div></div>
                             </div>
                             <div class="panel-body" id="frontloadContent"></div>
                         </div>
                         <div class="panel" id="hsaTrackerCard">
                             <div class="panel-head">
                                 <div class="panel-icon green"><svg class="icon"><use href="#i-benefits"/></svg></div>
-                                <div><div class="panel-title">HSA tracker</div><div class="panel-desc" id="hsaDesc"></div></div>
+                                <div><div class="panel-title">HSA Tracker</div><div class="panel-desc" id="hsaDesc"></div></div>
                             </div>
                             <div class="panel-body" id="hsaTrackerContent"></div>
                         </div>
                         <div class="panel" id="projectionCard">
                             <div class="panel-head">
                                 <div class="panel-icon blue"><svg class="icon"><use href="#i-calendar"/></svg></div>
-                                <div><div class="panel-title">How fast could you max out?</div><div class="panel-desc">Salary needed at your contribution rate</div></div>
+                                <div><div class="panel-title">How Fast Could You Max Out?</div><div class="panel-desc">Salary needed at your contribution rate</div></div>
                             </div>
                             <div class="panel-body" id="projectionContent"></div>
                         </div>
@@ -590,7 +590,7 @@
                     <div class="panel">
                         <div class="panel-head">
                             <div class="panel-icon"><svg class="icon"><use href="#i-budget"/></svg></div>
-                            <div><div class="panel-title">Your monthly plan</div><div class="panel-desc" id="budgetDesc">Compared with your average monthly take-home</div></div>
+                            <div><div class="panel-title">Your Monthly Plan</div><div class="panel-desc" id="budgetDesc">Compared with your average monthly take-home</div></div>
                         </div>
                         <div class="panel-body">
                             <div class="donut-wrap">
@@ -634,7 +634,7 @@
                     <div class="panel">
                         <div class="panel-head">
                             <div class="panel-icon green"><svg class="icon"><use href="#i-trend"/></svg></div>
-                            <div><div class="panel-title">Savings goals</div><div class="panel-desc">On top of payroll savings like your 401(k)</div></div>
+                            <div><div class="panel-title">Savings Goals</div><div class="panel-desc">On top of payroll savings like your 401(k)</div></div>
                             <span class="panel-meta cat-total" id="savingsTotal"></span>
                         </div>
                         <div class="panel-body">
@@ -659,11 +659,11 @@
             </section>
 
             <!-- ===================== Debt ===================== -->
-            <section class="view" id="view-debt" data-title="Debt payoff" data-sub="Pay debts down with what's left after your budget">
+            <section class="view" id="view-debt" data-title="Debt Payoff" data-sub="Pay debts down with what's left after your budget">
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon red"><svg class="icon"><use href="#i-debt"/></svg></div>
-                        <div><div class="panel-title">Your debts</div><div class="panel-desc">Balance, interest rate, minimum payment and an optional payoff date</div></div>
+                        <div><div class="panel-title">Your Debts</div><div class="panel-desc">Balance, interest rate, minimum payment and an optional payoff date</div></div>
                     </div>
                     <div class="panel-body">
                         <div id="debtList"></div>
@@ -673,7 +673,7 @@
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon green"><svg class="icon"><use href="#i-trend"/></svg></div>
-                        <div><div class="panel-title">Payoff plan</div><div class="panel-desc">Avalanche vs. snowball, using your monthly surplus</div></div>
+                        <div><div class="panel-title">Payoff Plan</div><div class="panel-desc">Avalanche vs. snowball, using your monthly surplus</div></div>
                     </div>
                     <div class="panel-body" id="debtAnalysis"><div class="empty-note">Add a debt to see your payoff plan.</div></div>
                 </div>
@@ -685,14 +685,14 @@
                     <div class="panel" id="taxRefundCard">
                         <div class="panel-head">
                             <div class="panel-icon"><svg class="icon"><use href="#i-taxes"/></svg></div>
-                            <div><div class="panel-title">Refund estimator</div><div class="panel-desc">Withholding vs. your estimated return</div></div>
+                            <div><div class="panel-title">Refund Estimator</div><div class="panel-desc">Withholding vs. your estimated return</div></div>
                         </div>
                         <div class="panel-body" id="taxRefundContent"></div>
                     </div>
                     <div class="panel">
                         <div class="panel-head">
                             <div class="panel-icon red"><svg class="icon"><use href="#i-pulse"/></svg></div>
-                            <div><div class="panel-title">Taxes this year</div><div class="panel-desc">First paycheck and full year</div></div>
+                            <div><div class="panel-title">Taxes This Year</div><div class="panel-desc">First paycheck and full year</div></div>
                         </div>
                         <div class="panel-body"><div class="stat-list" id="taxBreakdown"></div></div>
                     </div>
@@ -700,7 +700,7 @@
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon green"><svg class="icon"><use href="#i-pen"/></svg></div>
-                        <div><div class="panel-title">Should you withhold extra?</div><div class="panel-desc">What to put on W-4 line 4(c), and whether you're safe from an underpayment penalty</div></div>
+                        <div><div class="panel-title">Should You Withhold Extra?</div><div class="panel-desc">What to put on W-4 line 4(c), and whether you're safe from an underpayment penalty</div></div>
                     </div>
                     <div class="panel-body">
                         <div class="fields">
@@ -726,7 +726,7 @@
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon amber"><svg class="icon"><use href="#i-pen"/></svg></div>
-                        <div><div class="panel-title">Itemized deductions</div><div class="panel-desc">Only used if they beat the standard deduction. Your state income tax and Giving budget are added automatically.</div></div>
+                        <div><div class="panel-title">Itemized Deductions</div><div class="panel-desc">Only used if they beat the standard deduction. Your state income tax and Giving budget are added automatically.</div></div>
                     </div>
                     <div class="panel-body">
                         <div class="fields three" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
@@ -753,11 +753,11 @@
             </section>
 
             <!-- ===================== Cash flow ===================== -->
-            <section class="view" id="view-cashflow" data-title="Cash flow" data-sub="Month by month, and every single paycheck">
+            <section class="view" id="view-cashflow" data-title="Cash Flow" data-sub="Month by month, and every single paycheck">
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon green"><svg class="icon"><use href="#i-cashflow"/></svg></div>
-                        <div><div class="panel-title">Monthly cash flow</div><div class="panel-desc">Bars show each month's surplus or shortfall; the line is your running balance</div></div>
+                        <div><div class="panel-title">Monthly Cash Flow</div><div class="panel-desc">Bars show each month's surplus or shortfall; the line is your running balance</div></div>
                     </div>
                     <div class="panel-body">
                         <div class="chart" id="cashflowChart"></div>
@@ -773,26 +773,26 @@
                 <div class="panel hidden" id="stockCard">
                     <div class="panel-head">
                         <div class="panel-icon amber"><svg class="icon"><use href="#i-calendar"/></svg></div>
-                        <div><div class="panel-title">Stock sales</div><div class="panel-desc" id="stockDesc">When your RSU and ESPP shares are ready to sell</div></div>
+                        <div><div class="panel-title">Stock Sales</div><div class="panel-desc" id="stockDesc">When your RSU and ESPP shares are ready to sell</div></div>
                     </div>
                     <div class="panel-body" id="stockContent"></div>
                 </div>
                 <div class="panel" id="scheduleCard">
                     <div class="panel-head">
                         <div class="panel-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
-                        <div><div class="panel-title">Every paycheck</div><div class="panel-desc" id="scheduleDesc"></div></div>
+                        <div><div class="panel-title">Every Paycheck</div><div class="panel-desc" id="scheduleDesc"></div></div>
                     </div>
                     <div class="panel-body" id="scheduleContent"></div>
                 </div>
             </section>
 
             <!-- ===================== Settings ===================== -->
-            <section class="view" id="view-settings" data-title="Data & settings" data-sub="Tax data sources, saving, sharing, export and appearance" data-print="skip">
+            <section class="view" id="view-settings" data-title="Data & Settings" data-sub="Tax data sources, saving, sharing, export and appearance" data-print="skip">
                 <div class="grid grid-2">
                     <div class="panel">
                         <div class="panel-head">
                             <div class="panel-icon green"><svg class="icon"><use href="#i-data"/></svg></div>
-                            <div><div class="panel-title">Tax data</div><div class="panel-desc">Limits and rates for the selected year, with sources</div></div>
+                            <div><div class="panel-title">Tax Data</div><div class="panel-desc">Limits and rates for the selected year, with sources</div></div>
                             <span class="panel-meta" id="dataStatus"></span>
                         </div>
                         <div class="panel-body" id="limitsDisplay"></div>
@@ -801,7 +801,7 @@
                         <div class="panel" id="syncPanel">
                             <div class="panel-head">
                                 <div class="panel-icon blue"><svg class="icon"><use href="#i-cloud"/></svg></div>
-                                <div><div class="panel-title">OneDrive sync</div><div class="panel-desc">Your plans on every device, kept in your own OneDrive</div></div>
+                                <div><div class="panel-title">OneDrive Sync</div><div class="panel-desc">Your plans on every device, kept in your own OneDrive</div></div>
                                 <span class="panel-meta" id="syncStatusMeta"></span>
                             </div>
                             <div class="panel-body" id="syncContent"></div>
@@ -809,7 +809,7 @@
                         <div class="panel" id="lockPanel">
                             <div class="panel-head">
                                 <div class="panel-icon green"><svg class="icon"><use href="#i-lock"/></svg></div>
-                                <div><div class="panel-title">App lock</div><div class="panel-desc">Face ID, fingerprint, Windows Hello or device PIN</div></div>
+                                <div><div class="panel-title">App Lock</div><div class="panel-desc">Face ID, fingerprint, Windows Hello or device PIN</div></div>
                                 <span class="panel-meta" id="lockStatusMeta"></span>
                             </div>
                             <div class="panel-body" id="lockContent"></div>
@@ -817,12 +817,12 @@
                         <div class="panel" id="plansPanel">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-share"/></svg></div>
-                                <div><div class="panel-title">Your years</div><div class="panel-desc">Each year has its own numbers. Pick the year at the top of the page — your changes save to that year automatically. There's nothing you need to save.</div></div>
+                                <div><div class="panel-title">Your Years</div><div class="panel-desc">Each year has its own numbers. Pick the year at the top of the page — your changes save to that year automatically. There's nothing you need to save.</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="preset-list" id="yearList"></div>
                                 <div class="divider"></div>
-                                <div class="section-label">Saved copies (optional)</div>
+                                <div class="section-label">Saved Copies (optional)</div>
                                 <div class="hint" style="margin-bottom: 0.6rem;">A snapshot you keep on the side, like "2027 if I max out ESPP". Copies never change by themselves, and your years don't depend on them.</div>
                                 <div class="inline-form">
                                     <input type="text" class="control" id="presetNameInput" placeholder="Name, e.g. 2027 before raise">
@@ -863,7 +863,7 @@
                         <div class="panel">
                             <div class="panel-head">
                                 <div class="panel-icon blue"><svg class="icon"><use href="#i-settings"/></svg></div>
-                                <div><div class="panel-title">Appearance & app</div></div>
+                                <div><div class="panel-title">Appearance & App</div></div>
                             </div>
                             <div class="panel-body">
                                 <div class="field">
@@ -888,23 +888,23 @@
                 <div class="panel">
                     <div class="panel-head">
                         <div class="panel-icon"><svg class="icon"><use href="#i-help"/></svg></div>
-                        <div><div class="panel-title">How it works</div></div>
+                        <div><div class="panel-title">How It Works</div></div>
                     </div>
                     <div class="panel-body help grid grid-2">
                         <div>
-                            <h3>Paycheck by paycheck</h3>
+                            <h3>Paycheck by Paycheck</h3>
                             <p>Every paycheck for the year is placed on a real pay date and run through the same steps payroll uses: retirement and benefit deductions (stopping at IRS limits), federal withholding by the IRS percentage method, Social Security (which stops at the wage base), Medicare, state tax and state programs. Bonuses and RSUs are withheld at the flat supplemental rate.</p>
-                            <h3>Only what applies to you</h3>
+                            <h3>Only What Applies to You</h3>
                             <p>Turn benefits on or off on the Benefits page. Match formulas like "50% up to 6% of pay", employer contributions, hourly pay, health premiums and any other deduction (with its tax treatment) are supported, so it works for most W-2 jobs — not just one employer.</p>
                             <h3>Giving</h3>
                             <p>Giving has its own budget category. When the gifts go to qualified charities, they flow into your charitable deduction automatically — itemized, or the non-itemizer deduction from 2026 ($1,000 single / $2,000 joint).</p>
                         </div>
                         <div>
-                            <h3>Staying current</h3>
+                            <h3>Staying Current</h3>
                             <p>All yearly numbers live in one data file with sources. If a year isn't published yet, those numbers fall back to the previous year and are marked <span class="badge est">est.</span>. A scheduled check opens a reminder when the IRS publishes new figures.</p>
-                            <h3>Your privacy</h3>
+                            <h3>Your Privacy</h3>
                             <p>Everything runs in your browser — there's no Budget Builder server. Your plans are saved in this browser, and with OneDrive sync on, also in your own OneDrive (Apps › Budget Builder) and nowhere else. Share links put your numbers in the link itself.</p>
-                            <h3>Not covered</h3>
+                            <h3>Not Covered</h3>
                             <ul>
                                 <li>Self-employment / 1099 income, investment income, AMT</li>
                                 <li>Tips and overtime deductions, pensions</li>
@@ -923,11 +923,11 @@
 <div id="whatIfModal" onclick="if (event.target === this) closeWhatIf();">
     <div class="whatif-container">
         <button class="btn ghost icon-only whatif-close" onclick="closeWhatIf();" title="Close">✕</button>
-        <h2>What-if comparison</h2>
+        <h2>What-If Comparison</h2>
         <p class="panel-desc" style="margin-bottom: 1rem;">Change scenario B and compare it with your current plan.</p>
         <div class="whatif-grid">
             <div class="whatif-column scenario-a">
-                <h3>A · Current plan</h3>
+                <h3>A · Current Plan</h3>
                 <div class="whatif-field"><label>Annual pay</label><input type="text" id="wifSalaryA" readonly></div>
                 <div class="whatif-field"><label>401(k) %</label><input type="text" id="wif401kA" readonly></div>
                 <div class="whatif-field"><label>After-tax 401(k) %</label><input type="text" id="wifAfterTaxA" readonly></div>
@@ -938,7 +938,7 @@
             </div>
             <div class="whatif-diff-col">vs</div>
             <div class="whatif-column scenario-b">
-                <h3>B · What if…</h3>
+                <h3>B · What If…</h3>
                 <div class="whatif-field"><label>Annual pay</label><input type="text" id="wifSalaryB" oninput="handleCurrencyInput(this);"></div>
                 <div class="whatif-field"><label>401(k) %</label><input type="number" id="wif401kB" min="0" max="100" step="0.5"></div>
                 <div class="whatif-field"><label>After-tax 401(k) %</label><input type="number" id="wifAfterTaxB" min="0" max="100" step="0.5"></div>

@@ -123,7 +123,7 @@ function showView(name) {
 function initNav() {
     document.querySelectorAll('.nav-item[data-view], .data-chip[data-view]').forEach(b =>
         b.addEventListener('click', () => showView(b.dataset.view)));
-    // In-text links such as "See Cash flow"
+    // In-text links such as "See Cash Flow"
     document.addEventListener('click', e => {
         const a = e.target.closest('a[data-goto]');
         if (a) { e.preventDefault(); showView(a.dataset.goto); }
@@ -211,10 +211,10 @@ function onYearChange() {
 let itemCounter = 0;
 
 function initBudgetItems() {
-    ['Rent / mortgage', 'Utilities', 'Phone & internet', 'Insurance'].forEach(n => addItem('bills', n));
-    ['Groceries', 'Transportation', 'Dining out', 'Entertainment'].forEach(n => addItem('spending', n));
-    ['Emergency fund', 'Vacation'].forEach(n => addItem('savings', n));
-    ['Charity / place of worship'].forEach(n => addItem('giving', n));
+    ['Rent / Mortgage', 'Utilities', 'Phone & Internet', 'Insurance'].forEach(n => addItem('bills', n));
+    ['Groceries', 'Transportation', 'Dining Out', 'Entertainment'].forEach(n => addItem('spending', n));
+    ['Emergency Fund', 'Vacation'].forEach(n => addItem('savings', n));
+    ['Charity / Place of Worship'].forEach(n => addItem('giving', n));
 }
 
 // Built with DOM APIs (not innerHTML) so names from shared links can't inject markup.
@@ -624,7 +624,7 @@ function renderPaycheckPreview(plan) {
     }
     html += statRow('Take-home', fmt(p.takeHome), { cls: 'total', color: 'var(--green)' });
     if (plan.summary.maxTakeHome - plan.summary.minTakeHome > 1) {
-        html += `<div class="hint" style="margin-top: 0.6rem;">Later paychecks range from ${fmt(plan.summary.minTakeHome)} to ${fmt(plan.summary.maxTakeHome)} as limits are reached. See Cash flow → Every paycheck.</div>`;
+        html += `<div class="hint" style="margin-top: 0.6rem;">Later paychecks range from ${fmt(plan.summary.minTakeHome)} to ${fmt(plan.summary.maxTakeHome)} as limits are reached. See Cash Flow → Every Paycheck.</div>`;
     }
     $('paycheckPreview').innerHTML = html;
 }
@@ -741,7 +741,7 @@ function renderBudget(plan) {
     const segs = [
         { label: 'Bills', value: cats.bills, color: COLORS.bills },
         { label: 'Spending', value: cats.spending, color: COLORS.spending },
-        { label: 'Savings goals', value: cats.savings, color: COLORS.savings },
+        { label: 'Savings Goals', value: cats.savings, color: COLORS.savings },
         { label: 'Giving', value: cats.giving, color: COLORS.giving },
         { label: 'Unassigned', value: Math.max(0, left), color: COLORS.left }
     ];
@@ -751,7 +751,7 @@ function renderBudget(plan) {
     if (left < 0) fitAlert = alertBox('bad', `Over budget by ${fmt0(-left)} a month.`);
     else if (spent > 0 && C.shortMonths.length) {
         const lean = C.leanestMonth;
-        fitAlert = alertBox('warn', `Fits on average, but not every month: take-home is below this budget in <strong>${C.shortMonthsLabel}</strong> (leanest: ${lean.name}, ${fmt0(lean.takeHome)}). Set aside about <strong>${fmt0(C.bufferNeeded)}</strong> — for example from last year's bonus — to cover those months. <a href="#" data-goto="cashflow">See Cash flow</a>`);
+        fitAlert = alertBox('warn', `Fits on average, but not every month: take-home is below this budget in <strong>${C.shortMonthsLabel}</strong> (leanest: ${lean.name}, ${fmt0(lean.takeHome)}). Set aside about <strong>${fmt0(C.bufferNeeded)}</strong> — for example from last year's bonus — to cover those months. <a href="#" data-goto="cashflow">See Cash Flow</a>`);
     }
     $('budgetLegend').innerHTML = monthly > 0 || spent > 0
         ? Charts.donutLegend(segs, Math.max(monthly, spent)) + fitAlert
@@ -763,7 +763,7 @@ function renderBudget(plan) {
         statRow('Take-home', fmt0(monthly), { sub: 'Average per month' }) +
         statRow('Bills', '−' + fmt0(cats.bills)) +
         statRow('Spending', '−' + fmt0(cats.spending)) +
-        statRow('Savings goals', '−' + fmt0(cats.savings)) +
+        statRow('Savings Goals', '−' + fmt0(cats.savings)) +
         statRow('Giving', '−' + fmt0(cats.giving), { sub: plan.totals.gross > 0 && cats.giving > 0 ? `${pct(cats.giving * 12 / plan.totals.gross)} of gross pay` : '' }) +
         statRow(left >= 0 ? 'Unassigned' : 'Over budget', fmt0(left), { cls: 'total', color: left >= 0 ? 'var(--green)' : 'var(--red)' }) +
         (spent > 0 && C.leanestMonth ? statRow(`Leanest month (${C.leanestMonth.name})`, fmt0(C.leanestMonth.takeHome - spent), { sub: `${fmt0(C.leanestMonth.takeHome)} take-home that month`, color: 'var(--amber)' }) : '') +
@@ -1009,8 +1009,8 @@ function renderStockSales(plan) {
     const rows = sales.map(s => `<tr><td>${s.key}</td><td>${when(s)}</td><td style="text-align: left;">${escapeHTML(s.what)}</td>
         ${hasRsu ? `<td>${s.rsu >= 1 ? fmt0(s.rsu) : '—'}</td>` : ''}${hasEspp ? `<td>${s.espp >= 1 ? fmt0(s.espp) : '—'}</td>` : ''}<td class="th-cell">${fmt0(s.total)}</td></tr>`).join('');
     const notes = [];
-    if (hasRsu && !plan.inputs.rsuAsCash) notes.push(`Cash flow doesn't count your RSUs yet — turn on <strong>I sell shares at vest</strong> on Income if you sell them.`);
-    if (hasEspp) notes.push(`ESPP amounts assume you sell right away; the ${plan.inputs.esppDiscountPct}% discount is taxed as income at about ${pct(plan.liability.marginalRate, 0)}. Cash flow doesn't add ESPP sales on its own — include them in <strong>Other take-home income</strong> on Income (about ${fmt0(sales.reduce((a, s) => a + s.espp, 0) / 12)}/month).`);
+    if (hasRsu && !plan.inputs.rsuAsCash) notes.push(`Cash Flow doesn't count your RSUs yet — turn on <strong>I sell shares at vest</strong> on Income if you sell them.`);
+    if (hasEspp) notes.push(`ESPP amounts assume you sell right away; the ${plan.inputs.esppDiscountPct}% discount is taxed as income at about ${pct(plan.liability.marginalRate, 0)}. Cash Flow doesn't add ESPP sales on its own — include them in <strong>Other take-home income</strong> on Income (about ${fmt0(sales.reduce((a, s) => a + s.espp, 0) / 12)}/month).`);
     $('stockContent').innerHTML = `
         <div class="table-wrap" style="max-height: none;"><table class="table">
             <thead><tr><th>Quarter</th><th>Sell on</th><th style="text-align: left;">What's ready</th>${hasRsu ? '<th>RSUs</th>' : ''}${hasEspp ? '<th>ESPP</th>' : ''}<th>After tax</th></tr></thead>

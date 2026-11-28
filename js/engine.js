@@ -689,7 +689,7 @@
         if (hsaCapped) notes.push(`HSA payroll contributions stop at ${money(hsaEmployeeCap)} so you plus your employer stay within the ${money(hsaLimit)} limit.`);
         if (missedMatch > 1) warnings.push(`Your match is capped at ${inp.matchCapPct}% of each paycheck, so maxing out early leaves about ${money(missedMatch)} of match on the table. Spread contributions across the year, or turn on "year-end true-up" if your plan has one.`);
         if (matchTrueUp > 1) notes.push(`Year-end true-up adds ${money(matchTrueUp)} of match that front-loading would otherwise miss.`);
-        if (inp.otherMonthlyIncome > 0) notes.push(`Cash flow includes ${money(inp.otherMonthlyIncome)}/month of other household income (not taxed here).`);
+        if (inp.otherMonthlyIncome > 0) notes.push(`Cash Flow includes ${money(inp.otherMonthlyIncome)}/month of other household income (not taxed here).`);
 
         // ---- Cash flow by month ----
         const monthly = MONTHS.map((name, i) => ({ name, index: i, paycheckTakeHome: 0, supplementalCash: 0, otherIncome: inp.otherMonthlyIncome, takeHome: 0, paychecks: 0 }));
@@ -735,7 +735,7 @@
         if (inp.monthlyExpenses > 0 && cash.annualSurplus < -0.5) {
             warnings.push(`Your ${money(inp.monthlyExpenses)} monthly budget is more than your average take-home (${money(cash.monthlyAverage)}) — about ${money(-cash.annualSurplus / 12)} short every month.`);
         } else if (shortMonths.length) {
-            warnings.push(`Your budget fits on average, but take-home is less than it in ${shortMonths.length} month${shortMonths.length === 1 ? '' : 's'} (${cash.shortMonthsLabel}). You'd need about ${money(cash.bufferNeeded)} set aside at the start of the year to cover them — see Cash flow.`);
+            warnings.push(`Your budget fits on average, but take-home is less than it in ${shortMonths.length} month${shortMonths.length === 1 ? '' : 's'} (${cash.shortMonthsLabel}). You'd need about ${money(cash.bufferNeeded)} set aside at the start of the year to cover them — see Cash Flow.`);
         }
 
         const takeHomes = paychecks.map(p => p.takeHome);
