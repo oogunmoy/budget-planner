@@ -65,6 +65,37 @@
         eq(later.data.presets['2027 plan'].state.annualSalary, '10', 'after the first sync, the newer save wins');
     });
 
+    test('years: older named plans fold into their years; copies are left alone', () => {
+        const yr = (salary, year) => ({ v: 2, annualSalary: String(salary), taxYear: String(year) });
+        const snap = { current: null, deleted: {}, presets: {
+            '2026 actual': { state: yr(1, 2026), savedAt: T(1) },
+            'Unsaved changes (Mac)': { state: yr(2, 2026), savedAt: T(5) },
+            '2027 plan': { state: yr(3, 2027), savedAt: T(2) },
+            'What if': { state: yr(9, 2027), savedAt: T(8), copy: true }
+        } };
+        const r = S.foldIntoYears(snap);
+        ok(r.changed, 'folded');
+        eq(r.data.presets['year:2026'].state.annualSalary, '1', 'a name that mentions the year wins');
+        eq(r.data.presets['year:2027'].state.annualSalary, '3');
+        ok(!r.data.presets['2026 actual'] && !r.data.presets['2027 plan'], 'moved plans are removed');
+        eq(r.data.deleted['2026 actual'], T(1), "deletion is dated at the plan's own save time");
+        ok(r.data.presets['Unsaved changes (Mac)'].copy, 'a different plan for the year is kept as a copy');
+        eq(r.data.presets['What if'].state.annualSalary, '9', 'saved copies untouched');
+        ok(!S.foldIntoYears(r.data).changed, 'running again changes nothing');
+    });
+
+    test('years: a newer save from an older version elsewhere still wins after this device folds', () => {
+        const yr = (salary, year) => ({ v: 2, annualSalary: String(salary), taxYear: String(year) });
+        // This device folded its stale "2027 plan" (Nov 20); OneDrive has the phone's newer save (Nov 27)
+        const local = S.foldIntoYears({ current: null, deleted: {}, presets: { '2027 plan': { state: yr(80, 2027), savedAt: T(20) } } }).data;
+        const remote = { current: null, deleted: {}, presets: { '2027 plan': { state: yr(85, 2027), savedAt: T(27) } } };
+        const merged = S.merge(local, remote).data;
+        ok(merged.presets['2027 plan'], 'the newer save survives the merge');
+        const folded = S.foldIntoYears(merged).data;
+        eq(folded.presets['year:2027'].state.annualSalary, '85', 'and becomes the 2027 numbers');
+        ok(!folded.presets['2027 plan'], 'then it is folded away');
+    });
+
     test('sync: nothing changes when both sides already match; junk is ignored', () => {
         const snap = { current: { state: plan(100), updatedAt: T(1) }, presets: { A: { state: plan(1), savedAt: T(1) } }, deleted: { B: T(1) } };
         const r = S.merge(snap, JSON.parse(JSON.stringify(snap)));

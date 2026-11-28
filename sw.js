@@ -4,7 +4,7 @@
  * falling back to the cached copy when offline.
  * Bump CACHE when the file list changes.
  */
-const CACHE = 'budget-builder-v6';
+const CACHE = 'budget-builder-v7';
 const SHELL = [
     './',
     'index.html',

@@ -98,8 +98,7 @@
                     <div class="page-sub" id="pageSub"></div>
                 </div>
                 <div class="topbar-actions">
-                    <select id="planSelect" class="year-select plan-select" onchange="onPlanSelect(this);" title="Plans" aria-label="Open plan"></select>
-                    <select id="taxYear" class="year-select" onchange="onYearChange();" title="Tax year for this plan" aria-label="Tax year for this plan"></select>
+                    <select id="taxYear" class="year-select" onchange="onYearChange();" title="Year — each year has its own numbers" aria-label="Year"></select>
                     <button class="btn ghost" onclick="openWhatIf();" title="Compare a what-if scenario"><svg class="icon"><use href="#i-compare"/></svg><span class="label">What-if</span></button>
                     <button class="btn ghost" onclick="copyShareLink();" title="Copy a link to this plan"><svg class="icon"><use href="#i-share"/></svg><span class="label">Share</span></button>
                     <button class="btn ghost icon-only hidden" id="lockNowBtn" title="Lock now" aria-label="Lock now"><svg class="icon"><use href="#i-lock"/></svg></button>
@@ -810,15 +809,17 @@
                         <div class="panel" id="plansPanel">
                             <div class="panel-head">
                                 <div class="panel-icon"><svg class="icon"><use href="#i-share"/></svg></div>
-                                <div><div class="panel-title">Your plans</div><div class="panel-desc">Each plan keeps its own numbers and tax year. Changes save to the plan that's open — switch plans from the top bar.</div></div>
+                                <div><div class="panel-title">Your years</div><div class="panel-desc">Each year has its own numbers. Pick the year at the top of the page — your changes save to that year automatically. There's nothing you need to save.</div></div>
                             </div>
                             <div class="panel-body">
-                                <div class="hint" style="margin-bottom: 0.6rem;">Open now: <strong id="activePlanName"></strong></div>
+                                <div class="preset-list" id="yearList"></div>
+                                <div class="divider"></div>
+                                <div class="section-label">Saved copies (optional)</div>
+                                <div class="hint" style="margin-bottom: 0.6rem;">A snapshot you keep on the side, like "2027 if I max out ESPP". Copies never change by themselves, and your years don't depend on them.</div>
                                 <div class="inline-form">
-                                    <input type="text" class="control" id="presetNameInput" placeholder="New plan name, e.g. 2028 plan">
-                                    <button class="btn primary" onclick="savePresetFromUI();">Save as new plan</button>
+                                    <input type="text" class="control" id="presetNameInput" placeholder="Name, e.g. 2027 before raise">
+                                    <button class="btn" onclick="savePresetFromUI();">Save a copy of <span id="copyYearLabel">this year</span></button>
                                 </div>
-                                <div class="hint" style="margin: 0.35rem 0 0.6rem;">Copies what's on screen into a new plan and opens it. Your current plan stays as it is.</div>
                                 <div class="preset-list" id="presetList"></div>
                                 <div class="divider"></div>
                                 <div class="btn-row">
@@ -826,7 +827,7 @@
                                     <button type="button" class="btn" onclick="document.getElementById('backupUpload').click();"><svg class="icon"><use href="#i-upload"/></svg>Restore backup</button>
                                     <input type="file" id="backupUpload" accept=".json,application/json" class="visually-hidden" tabindex="-1" aria-hidden="true" onchange="restoreBackup(this);">
                                 </div>
-                                <div class="hint" style="margin-top: 0.5rem;">One file with all your plans. Keep it in OneDrive or similar to move between devices or recover after clearing your browser.</div>
+                                <div class="hint" style="margin-top: 0.5rem;">One file with all your years and saved copies. Keep it in OneDrive or similar to move between devices or recover after clearing your browser.</div>
                                 <div class="divider"></div>
                                 <button class="btn" onclick="copyShareLink();"><svg class="icon"><use href="#i-share"/></svg>Copy share link</button>
                             </div>
@@ -869,7 +870,7 @@
                                 <div style="display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap;">
                                     <button class="btn hidden" id="installBtn" onclick="installApp();"><svg class="icon"><use href="#i-install"/></svg>Install as an app</button>
                                     <button class="btn" onclick="printBudget();"><svg class="icon"><use href="#i-print"/></svg>Print</button>
-                                    <button class="btn" onclick="resetAll();">New blank plan</button>
+                                    <button class="btn" onclick="resetAll();">Start this year over</button>
                                 </div>
                             </div>
                         </div>

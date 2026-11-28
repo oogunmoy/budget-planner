@@ -15,7 +15,7 @@ A paycheck, tax and budget planner that works out every paycheck of the year —
 | **Debt** | Avalanche vs. snowball and target payoff dates using your monthly surplus |
 | **Taxes** | What's withheld vs. what you'll owe, with the reasons (RSUs withheld at 22%, two incomes on a joint return, Additional Medicare, credit phase-outs…), a withholding check (what to put on W-4 line 4(c) for the refund you want, the rest-of-year amount, and the underpayment-penalty safe harbor), plus itemized deductions |
 | **Cash flow** | Month-by-month surplus with a running balance, the before/after max-out comparison, and a table of every paycheck |
-| **Data & settings** | Tax figures with sources and check dates, your plans (open, rename, delete, save as new), OneDrive sync, app lock, backup/restore file, share links, Excel export, theme, install |
+| **Data & settings** | Tax figures with sources and check dates, your years and optional saved copies, OneDrive sync, app lock, backup/restore file, share links, Excel export, theme, install |
 
 ### Works for any W-2 job
 Every benefit is optional and the defaults are neutral. Match formulas such as "100% up to 4%" or "50% of everything", employer contributions without a match, hourly pay, health premiums (Section 125), and custom deductions — pre-tax, pre-tax without FICA, after-tax or charity — cover most employers' paystubs. Not modeled: self-employment/1099 income, investment income, AMT, tips/overtime deductions and pensions.
@@ -47,11 +47,11 @@ It's a static site, so any static host works. All calculation happens in the bro
 
 ## OneDrive sync
 
-Signed-in users get their current plan and saved plans on every device. Everything lives in **their own OneDrive**, in `Apps/Budget Builder/budget-builder.json`; the browser talks to Microsoft Graph directly, so there's still no Budget Builder server. The app asks only for `Files.ReadWrite.AppFolder`, which reaches that one folder and nothing else in OneDrive.
+Signed-in users get every year's numbers and their saved copies on every device. Everything lives in **their own OneDrive**, in `Apps/Budget Builder/budget-builder.json`; the browser talks to Microsoft Graph directly, so there's still no Budget Builder server. The app asks only for `Files.ReadWrite.AppFolder`, which reaches that one folder and nothing else in OneDrive.
 
 - Edits sync a few seconds after you stop typing, and again whenever you come back to the tab.
-- If two devices change the same thing, the newer change wins. Saved plans from both devices are kept, and deleting a plan deletes it everywhere.
-- The first time a device signs in, the plan from OneDrive replaces the one on screen; the device's old plan is kept as a saved plan, so nothing is lost.
+- If two devices change the same year, the newer change wins. Saved copies from both devices are kept, and deleting a year or a copy deletes it everywhere.
+- The first time a device signs in, OneDrive's numbers are used for each year; if that device had different numbers for a year, they're kept as a saved copy, so nothing is lost.
 - Offline edits are kept and sent when you're back online. Sign-ins on a phone may need renewing every day or so; your changes wait on the device until you do.
 
 ### Turning it on (once, for whoever hosts the app)
@@ -87,7 +87,7 @@ No build step. ExcelJS is loaded from a CDN only when you export, and Microsoft'
 
 ## Privacy
 
-You can keep several **plans** (for example "2026 actual" and "2027 plan"); each has its own numbers and tax year, edits save into the plan that's open, and the top bar switches between them. Plans are kept in this browser's local storage. With **OneDrive sync** on, the same data is also kept in your own OneDrive (see above) and nowhere else. The published site itself holds no one's numbers — a visitor just gets an empty planner. To keep people who use your phone or computer out, turn on **App lock** (Data & settings): Budget Builder then asks for Face ID, fingerprint, Windows Hello or the device PIN when it opens and after it's been in the background (a passkey on that device; nothing leaves it). It's a privacy screen, not encryption, so keep a screen lock on the device too. If you can't unlock, **Erase this device's copy** clears the browser's data and the next Microsoft sign-in asks for your password. Without sync, use **Download backup** (Data & settings) for a JSON file with every plan — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **New blank plan** in Settings starts a fresh plan without touching the others.
+Each **year** has its own numbers: pick a year at the top and everything you change saves into that year automatically (a year you haven't filled in starts with your nearest year's numbers). Optional **saved copies** are snapshots for what-ifs. Everything is kept in this browser's local storage. With **OneDrive sync** on, the same data is also kept in your own OneDrive (see above) and nowhere else. The published site itself holds no one's numbers — a visitor just gets an empty planner. To keep people who use your phone or computer out, turn on **App lock** (Data & settings): Budget Builder then asks for Face ID, fingerprint, Windows Hello or the device PIN when it opens and after it's been in the background (a passkey on that device; nothing leaves it). It's a privacy screen, not encryption, so keep a screen lock on the device too. If you can't unlock, **Erase this device's copy** clears the browser's data and the next Microsoft sign-in asks for your password. Without sync, use **Download backup** (Data & settings) for a JSON file with every year and saved copy — keep it somewhere private and use **Restore backup** on another device or after clearing the browser. Excel export is a report, not something you can load back in. Share links put your numbers in the link itself (after the `#`, which isn't sent to the server) — anyone with the link can see them. **Start this year over** in Settings clears just the year on screen.
 
 ## Limitations
 

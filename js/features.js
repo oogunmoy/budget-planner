@@ -213,10 +213,14 @@ function applyFormState(raw) {
 }
 
 // ============================================================
-// Plans — each named plan keeps its own numbers and tax year. Edits save into the plan that's open.
-// (Stored under 'budget-presets' as { name: { state, savedAt } } so older saves and OneDrive sync keep working.)
+// Years — each tax year has its own numbers, like pages in a notebook. Pick a year at the top
+// and everything you change saves into that year automatically; there's nothing to "save".
+// Saved copies are optional snapshots kept on the side (for what-ifs) and never change by themselves.
+// Both live in 'budget-presets' ({ key: { state, savedAt } }) so OneDrive sync handles them:
+// a year is stored as "year:2027", a copy under its own name.
 // ============================================================
 const RESERVED_PLAN_NAMES = ['__proto__', 'constructor', 'prototype'];
+const YEAR_PREFIX = 'year:';
 let autosaveTimer = null;
 let autosaveReady = false;
 
@@ -227,12 +231,12 @@ function writePresets(presets) {
     try { localStorage.setItem('budget-presets', JSON.stringify(presets)); } catch (e) { /* storage unavailable */ }
 }
 
-// Deleted plan names with when they were deleted, so sync doesn't bring them back
+// Deleted names with when they were deleted, so sync doesn't bring them back
 function readDeletedPresets() {
     try { return JSON.parse(localStorage.getItem('bb-presets-deleted') || '{}') || {}; } catch (e) { return {}; }
 }
-function markPlanDeleted(name, deleted) {
-    const d = deleted || readDeletedPresets();
+function markPlanDeleted(name) {
+    const d = readDeletedPresets();
     d[name] = new Date().toISOString();
     try { localStorage.setItem('bb-presets-deleted', JSON.stringify(d)); } catch (e) { /* storage unavailable */ }
 }
@@ -243,10 +247,18 @@ function unmarkPlanDeleted(name) {
     try { localStorage.setItem('bb-presets-deleted', JSON.stringify(d)); } catch (e) { /* storage unavailable */ }
 }
 
-// Which plan this tab has open. Kept in memory per tab (another tab can open a different plan);
-// 'bb-active-plan' only remembers what to open next time.
+const yearKey = y => YEAR_PREFIX + String(y);
+const isYearKey = k => /^year:\d{4}$/.test(k);
+const keyYear = k => parseInt(String(k).slice(YEAR_PREFIX.length), 10);
+// Copies that came from a year (e.g. a sync conflict "year:2027 (iPhone)") read naturally
+const copyLabel = k => String(k).replace(/^year:/, '');
+const yearsWithData = presets => Object.keys(presets).filter(isYearKey).map(keyYear).sort((a, b) => a - b);
+const copyNames = presets => Object.keys(presets).filter(k => !isYearKey(k)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+// Which year this tab shows. In memory, so another tab can show a different year;
+// 'bb-active-plan' only remembers which year to open next time.
 let openPlanName = '';
-// What the open plan looked like when it was last loaded or saved here, to tell real edits apart
+// What the open year looked like when it was loaded or last saved here, to tell real edits apart
 let planBaseline = '';
 function getActivePlan() { return openPlanName; }
 function setActivePlan(name) {
@@ -256,14 +268,18 @@ function setActivePlan(name) {
 function storedActivePlan() {
     try { return localStorage.getItem('bb-active-plan') || ''; } catch (e) { return ''; }
 }
+function openYearNumber() {
+    return isYearKey(openPlanName) ? keyYear(openPlanName) : (selectedYear || new Date().getFullYear());
+}
 
 function cleanPlanName(name) {
     const n = String(name == null ? '' : name).trim().slice(0, 80);
     return n && !RESERVED_PLAN_NAMES.includes(n) ? n : '';
 }
 function uniquePlanName(base, presets) {
-    let name = base, i = 2;
-    while (Object.prototype.hasOwnProperty.call(presets, name)) name = `${base} ${i++}`;
+    const b = String(base).slice(0, 74);
+    let name = b, i = 2;
+    while (Object.prototype.hasOwnProperty.call(presets, name)) name = `${b} ${i++}`;
     return name;
 }
 function deviceLabel() {
@@ -273,7 +289,7 @@ function deviceLabel() {
 }
 const sameState = (a, b) => (window.SyncCore ? SyncCore.canonical(a) === SyncCore.canonical(b) : JSON.stringify(a) === JSON.stringify(b));
 const planYear = p => (p && p.state && p.state.taxYear ? String(p.state.taxYear) : '');
-const newestFirst = presets => Object.keys(presets).sort((a, b) => (Date.parse(presets[b].savedAt || '') || 0) - (Date.parse(presets[a].savedAt || '') || 0));
+const shortDate = iso => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
 function scheduleAutosave() {
     if (!autosaveReady) return;
@@ -281,16 +297,18 @@ function scheduleAutosave() {
     autosaveTimer = setTimeout(writeAutosave, 400);
 }
 
-// Saves the form into the plan this tab has open. Only a real change gets a new timestamp, so sync can tell which device edited last.
+// Saves the form into the year this tab shows. Only a real change gets a new timestamp,
+// so sync can tell which device edited last.
 function writeAutosave() {
     autosaveTimer = null;
     try {
+        if (!isYearKey(openPlanName)) setActivePlan(yearKey(selectedYear));
         const state = collectFormState();
+        state.taxYear = String(keyYear(openPlanName));
         const json = JSON.stringify(state);
         if (json === planBaseline) return;
         const now = new Date().toISOString();
         const presets = readPresets();
-        if (!cleanPlanName(openPlanName)) setActivePlan(uniquePlanName('My plan', presets));
         presets[openPlanName] = { state, savedAt: now };
         writePresets(presets);
         planBaseline = json;
@@ -310,7 +328,7 @@ function markSyncDirty() {
     if (window.BBSync) BBSync.markDirty();
 }
 
-// Puts a plan on screen without counting the switch itself as an edit
+// Puts numbers on screen without counting that as an edit
 function applyPlanState(state) {
     applyFormState(state);
     clearTimeout(autosaveTimer);
@@ -319,104 +337,139 @@ function applyPlanState(state) {
     try { localStorage.setItem('bb-current', planBaseline); } catch (e) { /* storage unavailable */ }
 }
 
-// Another tab (or the installed app) changed the plans: follow along unless this tab has unsaved typing
-function onPlansChangedElsewhere(e) {
-    if (e.key !== 'budget-presets' || !autosaveReady) return;
+// The year a new year starts from: the closest earlier year with numbers, else the closest later one
+function nearestYearWithData(y, presets) {
+    const ys = yearsWithData(presets).filter(v => v !== y);
+    const earlier = ys.filter(v => v < y);
+    return earlier.length ? earlier[earlier.length - 1] : (ys[0] || 0);
+}
+
+// Show a year. A year you haven't filled in yet starts as a copy of your nearest year,
+// and is only saved once you change something.
+function openYear(y, quiet) {
+    flushAutosave();
+    const key = yearKey(y);
     const presets = readPresets();
-    if (openPlanName && !presets[openPlanName]) {
-        // Deleted in another tab: keep typing here (the save brings it back), otherwise open another plan
-        if (!autosaveTimer && !openMostRecentPlan()) resetForm();
-    } else if (openPlanName && !autosaveTimer && JSON.stringify(presets[openPlanName].state) !== planBaseline) {
-        applyPlanState(presets[openPlanName].state);
+    let state = presets[key] ? presets[key].state : null;
+    let message = '';
+    if (!state) {
+        const from = nearestYearWithData(y, presets);
+        if (from) {
+            state = presets[yearKey(from)].state;
+            message = `${y} starts with your ${from} numbers — change whatever is different. Other years aren't affected.`;
+        }
+    }
+    setActivePlan(key);
+    if (state) {
+        applyPlanState(Object.assign({}, state, { taxYear: String(y) }));
+    } else {
+        resetForm(y);
+        planBaseline = JSON.stringify(collectFormState());
     }
     renderPlans();
+    if (!quiet && message) showToast(message, 6000);
 }
 
-function openPlan(name, quiet) {
-    const presets = readPresets();
-    if (!presets[name]) return;
-    flushAutosave();
-    setActivePlan(name);
-    applyPlanState(presets[name].state);
-    renderPlans();
-    if (!quiet) showToast(`Opened "${name}"`);
-}
-
-// After the open plan disappears (deleted here or on another device)
+// Re-show the open year (after it changed or disappeared elsewhere)
 function openMostRecentPlan() {
-    const presets = readPresets();
-    const latest = newestFirst(presets)[0];
-    if (latest) { setActivePlan(latest); applyPlanState(presets[latest].state); return true; }
-    setActivePlan('');
-    return false;
-}
-
-// Another plan for this tax year, so the year picker can offer to open it instead
-function findPlanForYear(year) {
-    const presets = readPresets();
-    const active = getActivePlan();
-    return newestFirst(presets).find(n => n !== active && planYear(presets[n]) === String(year)) || '';
-}
-
-function saveAsNewPlan(rawName) {
-    const name = cleanPlanName(rawName);
-    if (!name) { showToast('Pick a different name'); return false; }
-    flushAutosave();
-    const presets = readPresets();
-    if (presets[name] && name !== getActivePlan() && !confirm(`Replace your plan "${name}" with what's on screen?`)) return false;
-    const state = collectFormState();
-    presets[name] = { state, savedAt: new Date().toISOString() };
-    writePresets(presets);
-    unmarkPlanDeleted(name);
-    setActivePlan(name);
-    planBaseline = JSON.stringify(state);
-    try { localStorage.setItem('bb-current', planBaseline); } catch (e) { /* storage unavailable */ }
-    renderPlans();
-    markSyncDirty();
-    showToast(`Saved as "${name}" — changes now save to it`);
+    openYear(openYearNumber(), true);
     return true;
 }
 
-function renamePlan(oldName) {
+// Another tab (or the installed app) changed the data: follow along unless this tab has unsaved typing
+function onPlansChangedElsewhere(e) {
+    if (e.key !== 'budget-presets' || !autosaveReady || autosaveTimer) return;
     const presets = readPresets();
-    if (!presets[oldName]) return;
-    const next = cleanPlanName(prompt('Rename this plan', oldName));
-    if (!next || next === oldName) return;
-    if (presets[next] && !confirm(`You already have a plan called "${next}". Replace it with "${oldName}"?`)) return;
-    flushAutosave();
-    const active = getActivePlan();
-    const fresh = readPresets();
-    fresh[next] = { state: fresh[oldName].state, savedAt: new Date().toISOString() };
-    delete fresh[oldName];
-    writePresets(fresh);
-    markPlanDeleted(oldName);
-    unmarkPlanDeleted(next);
-    if (active === oldName) setActivePlan(next);
-    else if (active === next) applyPlanState(fresh[next].state);   // the open plan was replaced
-    renderPlans();
-    markSyncDirty();
-    showToast(`Renamed to "${next}"`);
+    const p = presets[openPlanName];
+    if (p ? JSON.stringify(p.state) !== planBaseline : true) openYear(openYearNumber(), true);
+    else renderPlans();
 }
 
-function deletePlan(name) {
+// ---- Saved copies (optional) ----
+function saveCopy(rawName) {
+    const name = cleanPlanName(rawName);
+    if (!name || isYearKey(name)) { showToast('Pick a different name'); return false; }
+    flushAutosave();
+    const presets = readPresets();
+    if (presets[name] && !confirm(`Replace the saved copy "${name}"?`)) return false;
+    presets[name] = { state: collectFormState(), savedAt: new Date().toISOString(), copy: true };
+    writePresets(presets);
+    unmarkPlanDeleted(name);
+    renderPlans();
+    markSyncDirty();
+    showToast(`Saved a copy of your ${openYearNumber()} numbers as "${name}"`);
+    return true;
+}
+
+// Put a copy's numbers into the year on screen (the year's current numbers are kept as a copy first)
+function useCopy(name) {
     const presets = readPresets();
     if (!presets[name]) return;
-    if (!confirm(`Delete "${name}"? It's removed from every device you sync with.`)) return;
+    const y = openYearNumber();
+    if (!confirm(`Replace your ${y} numbers with the saved copy "${copyLabel(name)}"?\n\nYour current ${y} numbers are kept as a saved copy first, so you can switch back.`)) return;
+    flushAutosave();
+    const fresh = readPresets();
+    const key = yearKey(y);
+    const now = new Date().toISOString();
+    if (fresh[key] && !sameState(fresh[key].state, fresh[name].state)) {
+        fresh[uniquePlanName(`${y} before using ${copyLabel(name)}`, fresh)] = { state: fresh[key].state, savedAt: now, copy: true };
+    }
+    const state = Object.assign({}, fresh[name].state, { taxYear: String(y) });
+    fresh[key] = { state, savedAt: now };
+    writePresets(fresh);
+    unmarkPlanDeleted(key);
+    applyPlanState(state);
+    renderPlans();
+    markSyncDirty();
+    showToast(`${y} now uses "${copyLabel(name)}"`);
+}
+
+function renameCopy(oldName) {
+    const presets = readPresets();
+    if (!presets[oldName]) return;
+    const next = cleanPlanName(prompt('Rename this saved copy', copyLabel(oldName)));
+    if (!next || next === oldName || isYearKey(next)) return;
+    if (presets[next] && !confirm(`You already have a saved copy called "${next}". Replace it?`)) return;
+    presets[next] = { state: presets[oldName].state, savedAt: new Date().toISOString(), copy: true };
+    delete presets[oldName];
+    writePresets(presets);
+    markPlanDeleted(oldName);
+    unmarkPlanDeleted(next);
+    renderPlans();
+    markSyncDirty();
+}
+
+function deleteCopy(name) {
+    const presets = readPresets();
+    if (!presets[name]) return;
+    if (!confirm(`Delete the saved copy "${copyLabel(name)}"? Your years aren't affected.`)) return;
     delete presets[name];
     writePresets(presets);
     markPlanDeleted(name);
-    if (getActivePlan() === name) {
-        if (!openMostRecentPlan()) resetForm();
-    }
     renderPlans();
     markSyncDirty();
-    showToast(`Deleted "${name}"`);
 }
 
-// Clears every field back to the defaults
-function resetForm() {
+// ---- Years ----
+function deleteYear(y) {
+    const presets = readPresets();
+    const key = yearKey(y);
+    if (!presets[key]) return;
+    if (!confirm(`Delete all your ${y} numbers? Other years aren't affected.`)) return;
+    if (key === openPlanName) { clearTimeout(autosaveTimer); autosaveTimer = null; }
+    delete presets[key];
+    writePresets(presets);
+    markPlanDeleted(key);
+    if (key === openPlanName) openYear(y, true);
+    renderPlans();
+    markSyncDirty();
+    showToast(`Deleted your ${y} numbers`);
+}
+
+// Clears every field back to the defaults (keeping the year on screen)
+function resetForm(year) {
     document.querySelectorAll('input, select').forEach(el => {
-        if (el.closest('#whatIfModal') || ['themeMode', 'taxYear', 'presetNameInput', 'planSelect'].includes(el.id)) return;
+        if (el.closest('#whatIfModal') || ['themeMode', 'taxYear', 'presetNameInput'].includes(el.id)) return;
         if (el.type === 'checkbox') el.checked = el.defaultChecked;
         else if (el.tagName === 'SELECT') {
             const def = [...el.options].find(o => o.defaultSelected);
@@ -429,91 +482,131 @@ function resetForm() {
     document.getElementById('debtList').innerHTML = '';
     debtCounter = 0;
     initBudgetItems();
+    if (year) {
+        const sel = document.getElementById('taxYear');
+        if (![...sel.options].some(o => parseInt(o.value) === year)) {
+            const opt = document.createElement('option');
+            opt.value = year;
+            opt.textContent = String(year);
+            sel.appendChild(opt);
+        }
+        sel.value = year;
+        selectedYear = year;
+    }
     history.replaceState(null, '', location.pathname + location.search);
     calculate();
 }
 
-// "New blank plan": your other plans stay as they are
+// "Start this year over": a blank page for the year on screen
 function resetAll() {
-    const name = cleanPlanName(prompt('Name for the new blank plan', uniquePlanName('New plan', readPresets())));
-    if (!name) return;
+    const y = openYearNumber();
+    if (!confirm(`Clear your ${y} numbers and start ${y} from a blank page? Other years aren't affected.`)) return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
     const presets = readPresets();
-    if (presets[name] && !confirm(`Replace your plan "${name}" with a blank one?`)) return;
-    flushAutosave();
-    setActivePlan(name);
-    resetForm();
-    flushAutosave();
-    // An untouched blank form matches nothing saved yet, so store it explicitly
-    const fresh = readPresets();
-    if (!fresh[name]) {
-        const state = collectFormState();
-        fresh[name] = { state, savedAt: new Date().toISOString() };
-        writePresets(fresh);
-        planBaseline = JSON.stringify(state);
-        markSyncDirty();
-    }
-    unmarkPlanDeleted(name);
+    const key = yearKey(y);
+    if (presets[key]) { delete presets[key]; writePresets(presets); markPlanDeleted(key); markSyncDirty(); }
+    setActivePlan(key);
+    resetForm(y);
+    planBaseline = JSON.stringify(collectFormState());
     renderPlans();
     showView('income');
-    showToast(`New plan "${name}" — start with your pay`);
+    showToast(`${y} is blank — start with your pay`);
 }
 
-// First run after plans became documents, or the open plan is gone: decide what to open.
-// Returns the state to show (or null for a brand-new user).
-function initPlans() {
-    const presets = readPresets();
-    const active = storedActivePlan();
-    if (active && presets[active]) { setActivePlan(active); return presets[active].state; }
-    let current = null;
-    try { current = JSON.parse(localStorage.getItem('bb-current') || 'null'); } catch (e) { current = null; }
-    const names = newestFirst(presets);
-    if (current && typeof current === 'object') {
-        const match = names.find(n => sameState(presets[n].state, current));
-        if (match) { setActivePlan(match); return presets[match].state; }
-        // Edits that were never saved to a plan: keep them as their own plan rather than overwrite one
-        const name = uniquePlanName(names.length ? `Unsaved changes (${deviceLabel()})` : 'My plan', presets);
-        presets[name] = { state: current, savedAt: localStorage.getItem('bb-current-at') || new Date().toISOString() };
-        writePresets(presets);
-        setActivePlan(name);
-        markSyncDirty();
-        return current;
+// One-time move from named plans to years: each plan's tax year decides where it goes.
+// When several plans share a year, a name that mentions the year wins, then the newest.
+// Plans that differ from what their year ended up with are kept as saved copies.
+// Older versions kept named plans. SyncCore.foldIntoYears moves them into years (and sync repeats
+// that after every merge, so plans saved by an older version on another device are folded too).
+function migrateToYears() {
+    const before = { current: null, presets: readPresets(), deleted: readDeletedPresets() };
+    const folded = window.SyncCore ? SyncCore.foldIntoYears(before) : { data: before, changed: false };
+    const presets = folded.data.presets;
+    let changed = folded.changed;
+    // One time: a working copy from before plans existed (it matches nothing saved) is what was on screen,
+    // so it wins its year; the numbers it replaces are kept as a saved copy
+    let firstRun = true;
+    try { firstRun = localStorage.getItem('bb-years') !== '1'; } catch (e) { firstRun = false; }
+    if (firstRun) {
+        let current = null;
+        try { current = JSON.parse(localStorage.getItem('bb-current') || 'null'); } catch (e) { current = null; }
+        const cy = current && typeof current === 'object' ? String(current.taxYear || '') : '';
+        const isSaved = !!current && Object.keys(before.presets).some(n => sameState(before.presets[n].state, current));
+        if (/^\d{4}$/.test(cy) && !isSaved) {
+            const key = yearKey(cy);
+            if (presets[key] && !sameState(presets[key].state, current)) {
+                presets[uniquePlanName(`${cy} (earlier)`, presets)] = { state: presets[key].state, savedAt: presets[key].savedAt, copy: true };
+            }
+            presets[key] = { state: current, savedAt: localStorage.getItem('bb-current-at') || new Date().toISOString() };
+            changed = true;
+        }
+        try { localStorage.setItem('bb-years', '1'); } catch (e) { /* storage unavailable */ }
     }
-    if (names.length) { setActivePlan(names[0]); return presets[names[0]].state; }
-    return null;
+    if (changed) {
+        writePresets(presets);
+        try { localStorage.setItem('bb-presets-deleted', JSON.stringify(folded.data.deleted)); } catch (e) { /* storage unavailable */ }
+        markSyncDirty();
+    }
 }
 
-// Settings list + the top-bar switcher
+// Which year to show at start-up
+function initPlans() {
+    const stored = storedActivePlan();
+    const storedPlan = readPresets()[stored];
+    const storedPlanYear = storedPlan ? parseInt(planYear(storedPlan), 10) : 0;
+    migrateToYears();
+    if (isYearKey(stored)) return keyYear(stored);
+    if (storedPlanYear) return storedPlanYear;
+    const ys = yearsWithData(readPresets());
+    const thisYear = new Date().getFullYear();
+    return ys.includes(thisYear) ? thisYear : (ys.length ? ys[ys.length - 1] : thisYear);
+}
+
+// Settings: the years you've filled in, and saved copies
 function renderPlans() {
     const presets = readPresets();
-    const active = getActivePlan();
-    const names = Object.keys(presets).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-    const sel = document.getElementById('planSelect');
-    if (sel) {
-        const opts = names.map(n => `<option value="${escapeHTML(n)}"${n === active ? ' selected' : ''}>${escapeHTML(n)}</option>`);
-        if (!active || !presets[active]) opts.unshift('<option value="" selected>Unsaved plan</option>');
-        sel.innerHTML = opts.join('') + '<option disabled>──────────</option><option value="__new">＋ New plan from this one…</option><option value="__manage">Manage plans…</option>';
-        sel.title = active ? `Open plan: ${active}` : 'Plans';
-    }
+    const open = openYearNumber();
+    const label = document.getElementById('copyYearLabel');
+    if (label) label.textContent = String(open);
     const nameEl = document.getElementById('activePlanName');
-    if (nameEl) nameEl.textContent = active && presets[active] ? active : 'Not saved yet';
+    if (nameEl) nameEl.textContent = String(open);
+
+    const yearEl = document.getElementById('yearList');
+    if (yearEl) {
+        const ys = yearsWithData(presets);
+        if (!ys.includes(open)) ys.push(open);
+        ys.sort((a, b) => a - b);
+        yearEl.innerHTML = ys.map(y => {
+            const p = presets[yearKey(y)];
+            const isOpen = y === open;
+            const sub = p ? `updated ${escapeHTML(shortDate(p.savedAt))}` : 'not filled in yet';
+            return `<div class="preset-item${isOpen ? ' active' : ''}">
+                <div class="preset-item-main"><span class="preset-item-name">${y}</span>
+                    <span class="preset-item-date">${sub}${isOpen ? ' · <strong>showing now</strong>' : ''}</span></div>
+                <div class="preset-item-actions">
+                    ${isOpen ? '' : `<button data-action="year" data-name="${y}">Show</button>`}
+                    ${p ? `<button class="preset-delete" data-action="delete-year" data-name="${y}">Delete</button>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+    }
 
     const listEl = document.getElementById('presetList');
     if (!listEl) return;
+    const names = copyNames(presets);
     if (!names.length) {
-        listEl.innerHTML = '<div class="preset-empty">No plans yet — your first edit creates "My plan".</div>';
+        listEl.innerHTML = '<div class="preset-empty">No saved copies — you don\'t need any. Your years save automatically.</div>';
         return;
     }
     // Names go into data attributes (escaped) and are read back on click, never into inline JS
     listEl.innerHTML = names.map(name => {
         const p = presets[name];
-        const savedAt = p.savedAt ? new Date(p.savedAt).toLocaleDateString() : '';
-        const isActive = name === active;
-        return `<div class="preset-item${isActive ? ' active' : ''}">
-            <div class="preset-item-main"><span class="preset-item-name">${escapeHTML(name)}</span>
-                <span class="preset-item-date">${planYear(p) ? escapeHTML(planYear(p)) + ' · ' : ''}${escapeHTML(savedAt)}${isActive ? ' · <strong>open</strong>' : ''}</span></div>
+        return `<div class="preset-item">
+            <div class="preset-item-main"><span class="preset-item-name">${escapeHTML(copyLabel(name))}</span>
+                <span class="preset-item-date">${planYear(p) ? escapeHTML(planYear(p)) + ' numbers · ' : ''}saved ${escapeHTML(shortDate(p.savedAt))}</span></div>
             <div class="preset-item-actions">
-                ${isActive ? '' : `<button data-action="open" data-name="${escapeHTML(name)}">Open</button>`}
+                <button data-action="use" data-name="${escapeHTML(name)}">Use for ${open}</button>
                 <button data-action="rename" data-name="${escapeHTML(name)}">Rename</button>
                 <button class="preset-delete" data-action="delete" data-name="${escapeHTML(name)}">Delete</button>
             </div>
@@ -527,26 +620,12 @@ function onPresetListClick(event) {
     const btn = event.target.closest('button[data-action]');
     if (!btn) return;
     const name = btn.dataset.name;
-    if (btn.dataset.action === 'open') openPlan(name);
-    else if (btn.dataset.action === 'rename') renamePlan(name);
-    else if (btn.dataset.action === 'delete') deletePlan(name);
-}
-
-function onPlanSelect(sel) {
-    const value = sel.value;
-    const active = getActivePlan();
-    if (value === '__new') {
-        const base = active ? `${active} copy` : 'My plan';
-        const name = cleanPlanName(prompt('Name the new plan (it starts as a copy of this one)', uniquePlanName(base, readPresets())));
-        if (name) saveAsNewPlan(name);
-    } else if (value === '__manage') {
-        showView('settings');
-        const panel = document.getElementById('plansPanel');
-        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (value && value !== active) {
-        openPlan(value);
-    }
-    renderPlans();
+    const a = btn.dataset.action;
+    if (a === 'year') { openYear(parseInt(name, 10)); showView('overview'); }
+    else if (a === 'delete-year') deleteYear(parseInt(name, 10));
+    else if (a === 'use') useCopy(name);
+    else if (a === 'rename') renameCopy(name);
+    else if (a === 'delete') deleteCopy(name);
 }
 
 function savePresetFromUI() {
@@ -557,7 +636,7 @@ function savePresetFromUI() {
         setTimeout(() => input.classList.remove('input-error'), 1000);
         return;
     }
-    if (saveAsNewPlan(input.value)) input.value = '';
+    if (saveCopy(input.value)) input.value = '';
 }
 
 // ============================================================
@@ -581,17 +660,29 @@ function loadFromURL() {
         if (/(^|&)(code|error)=/.test(hash) && /(^|&)state=/.test(hash)) return false;
         const state = JSON.parse(decodeURIComponent(escape(atob(hash))));
         if (state && (state.annualSalary !== undefined || state.hourlyRate !== undefined)) {
-            // A shared plan opens as its own plan, so it never overwrites one of yours
+            // A shared plan never overwrites your numbers: it fills its year only if that year is empty,
+            // otherwise it's kept as a saved copy
             const presets = readPresets();
-            const name = uniquePlanName('Shared plan', presets);
-            presets[name] = { state, savedAt: new Date().toISOString() };
-            writePresets(presets);
-            unmarkPlanDeleted(name);
-            setActivePlan(name);
-            applyPlanState(state);
-            markSyncDirty();
+            const y = /^\d{4}$/.test(String(state.taxYear || '')) ? parseInt(state.taxYear, 10) : selectedYear;
+            const key = yearKey(y);
+            const now = new Date().toISOString();
             history.replaceState(null, '', location.pathname + location.search);
-            showToast(`Opened a shared plan as "${name}" — delete it in Settings if you don't need it`, 5000);
+            if (!presets[key]) {
+                presets[key] = { state: Object.assign({}, state, { taxYear: String(y) }), savedAt: now };
+                writePresets(presets);
+                unmarkPlanDeleted(key);
+                markSyncDirty();
+                openYear(y, true);
+                showToast(`Opened the shared plan as your ${y} numbers`, 5000);
+            } else {
+                const name = uniquePlanName('Shared plan', presets);
+                presets[name] = { state, savedAt: now, copy: true };
+                writePresets(presets);
+                unmarkPlanDeleted(name);
+                markSyncDirty();
+                openYear(y, true);
+                showToast(`You already have ${y} numbers, so the shared plan is kept as the saved copy "${name}" (Settings › Saved copies)`, 7000);
+            }
             return true;
         }
     } catch (e) {
@@ -648,43 +739,33 @@ function restoreBackup(input) {
         if (!data || data.app !== 'budget-builder' || typeof data !== 'object') throw new Error('not a backup');
         // A copy of the OneDrive sync file works too: its current plan (if any) sits under .state
         const current = data.current && typeof data.current === 'object' ? (data.kind === 'sync' ? data.current.state : data.current) : null;
-        const hasPlans = data.presets && typeof data.presets === 'object' && Object.keys(data.presets).length > 0;
-        if (!hasPlans && (!current || typeof current !== 'object')) throw new Error('not a backup');
-        if (!confirm('Add the plans from this backup? Plans with the same names are replaced.')) return;
+        const entries = data.presets && typeof data.presets === 'object' ? Object.entries(data.presets) : [];
+        if (current && typeof current === 'object' && !entries.some(([, p]) => p && sameState(p.state, current))) entries.push(['Restored plan', { state: current }]);
+        if (!entries.length) throw new Error('not a backup');
+        if (!confirm('Add what\'s in this backup?\n\nYears you haven\'t filled in yet are filled from it. Everything else comes in as saved copies, so none of your numbers are replaced.')) return;
         flushAutosave();
         const presets = readPresets();
         const deleted = readDeletedPresets();
-        // Restored plans count as saved now, so sync treats them as the newest copies
+        // Restored entries count as saved now, so sync treats them as the newest copies
         const now = new Date().toISOString();
-        const restoredNames = [];
-        if (hasPlans) {
-            for (const [name, p] of Object.entries(data.presets)) {
-                const key = cleanPlanName(name);
-                if (!key || !p || !p.state || typeof p.state !== 'object') continue;
-                presets[key] = { state: p.state, savedAt: now };
-                delete deleted[key];
-                restoredNames.push(key);
+        let years = 0, copies = 0;
+        for (const [rawName, p] of entries) {
+            const name = cleanPlanName(rawName);
+            if (!name || !p || !p.state || typeof p.state !== 'object') continue;
+            if (isYearKey(name) && !presets[name]) {
+                presets[name] = { state: p.state, savedAt: now }; delete deleted[name]; years++;
+                continue;
             }
+            const label = isYearKey(name) ? `${keyYear(name)} (from backup)` : name;
+            if (presets[label] && sameState(presets[label].state, p.state)) continue;
+            const key = presets[label] ? uniquePlanName(`${label} (from backup)`, presets) : label;
+            presets[key] = { state: p.state, savedAt: now, copy: true }; delete deleted[key]; copies++;
         }
-        // Open the plan that was open when the backup was made; otherwise keep its on-screen plan as its own plan
-        let open = typeof data.activePlan === 'string' && restoredNames.includes(data.activePlan) ? data.activePlan : '';
-        if (!open && current) {
-            open = restoredNames.find(n => sameState(presets[n].state, current)) || '';
-            if (!open) {
-                open = uniquePlanName('Restored plan', presets);
-                presets[open] = { state: current, savedAt: now };
-                delete deleted[open];
-                restoredNames.push(open);
-            }
-        }
-        if (!open) open = restoredNames[0];
         writePresets(presets);
         try { localStorage.setItem('bb-presets-deleted', JSON.stringify(deleted)); } catch (e) { /* storage unavailable */ }
-        setActivePlan(open);
-        applyPlanState(presets[open].state);
-        renderPlans();
+        openYear(openYearNumber(), true);
         markSyncDirty();
-        showToast(`Restored ${restoredNames.length} plan${restoredNames.length === 1 ? '' : 's'} — "${open}" is open`);
+        showToast(`Restored ${years} year${years === 1 ? '' : 's'} and ${copies} saved cop${copies === 1 ? 'y' : 'ies'}${copies ? ' — use a copy for a year from Settings › Saved copies' : ''}`, 6000);
     }).catch(() => showToast("That file isn't a Budget Builder backup")).finally(done);
 }
 
@@ -827,14 +908,16 @@ function init() {
         (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(() => { if (getThemeMode() === 'system') applyTheme(); });
     }
     document.getElementById('presetList').addEventListener('click', onPresetListClick);
+    const yearListEl = document.getElementById('yearList');
+    if (yearListEl) yearListEl.addEventListener('click', onPresetListClick);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWhatIf(); });
 
     initBudgetItems();
     calculate();
 
-    // Migrate first, so a share link can't overwrite an unsaved working copy
-    const state = initPlans();
-    if (!loadFromURL() && state) applyPlanState(state);
+    // Move any older saved plans into years first, so a share link can't overwrite anything
+    const startYear = initPlans();
+    if (!loadFromURL()) openYear(startYear, true);
     autosaveReady = true;
     renderPlans();
     window.addEventListener('storage', onPlansChangedElsewhere);

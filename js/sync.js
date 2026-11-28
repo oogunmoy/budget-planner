@@ -60,11 +60,11 @@
         if (Object.keys(all).some(n => all[n] && all[n].state && SyncCore.canonical(all[n].state) === key)) return '';
         let name = 'Unsaved changes (from OneDrive)', i = 2;
         while (all[name]) name = `Unsaved changes (from OneDrive) ${i++}`;
-        rp[name] = { state: cur.state, savedAt: typeof cur.updatedAt === 'string' ? cur.updatedAt : new Date().toISOString() };
+        rp[name] = { state: cur.state, savedAt: typeof cur.updatedAt === 'string' ? cur.updatedAt : new Date().toISOString(), copy: true };
         return name;
     }
 
-    // Write the merged result to this browser. Returns true if the on-screen plan changed.
+    // Write the merged result to this browser. Returns true if what's on screen changed.
     function applyLocal(data, before) {
         setItem('budget-presets', JSON.stringify(data.presets));
         setItem(KEY.deleted, JSON.stringify(data.deleted));
@@ -72,13 +72,13 @@
         const now = active ? data.presets[active] : null;
         const was = active ? before.presets[active] : null;
         let changed = false;
-        if (!active || !now) {
-            // Nothing open yet (new device) or the open plan was deleted on another device
-            if (Object.keys(data.presets).length) changed = openMostRecentPlan();
-        } else if (!was || SyncCore.canonical(now.state) !== SyncCore.canonical(was.state)) {
-            // The open plan was edited on another device
+        if (now && (!was || SyncCore.canonical(now.state) !== SyncCore.canonical(was.state))) {
+            // The year on screen was edited on another device
             applyPlanState(now.state);
             changed = true;
+        } else if (!now && (was || !active)) {
+            // The year on screen was deleted elsewhere (or nothing is open yet): show it fresh
+            changed = openMostRecentPlan();
         }
         renderPlans();
         return changed;
@@ -282,8 +282,12 @@
                 // The cloud copy is the one this device last synced, so only local edits need sending
                 else result = { data: SyncCore.clean(before), localChanged: false, remoteChanged: isDirty(), stashed: null };
 
+                // Plans saved by an older version (on any device) go into their years
+                const folded = SyncCore.foldIntoYears(result.data);
+                if (folded.changed) Object.assign(result, { data: folded.data, localChanged: true, remoteChanged: true });
+
                 if (result.localChanged && applyLocal(result.data, before)) showToast('Updated from OneDrive');
-                if (adopted) showToast(`Found unsaved changes from another device and kept them as the plan "${adopted}".`, 7000);
+                if (adopted) showToast(`Found unsaved changes from another device and kept them as the saved copy "${adopted}".`, 7000);
                 if (result.stashed) showToast(`Synced. The plan that was on this device is saved as "${result.stashed}".`, 6000);
                 if (result.renamed && result.renamed.length) showToast(`Synced. This device's different copy of "${result.renamed[0].from}" is kept as "${result.renamed[0].to}"${result.renamed.length > 1 ? ` (and ${result.renamed.length - 1} more)` : ''}.`, 7000);
 

@@ -11,6 +11,7 @@
     'use strict';
 
     const RESERVED = ['__proto__', 'constructor', 'prototype'];
+    const YEAR_KEY = /^year:\d{4}$/;
     const time = t => { const n = Date.parse(t || ''); return Number.isFinite(n) ? n : 0; };
     const validName = name => typeof name === 'string' && name.trim() !== '' && name.length <= 80 && !RESERVED.includes(name.trim());
 
@@ -34,6 +35,8 @@
                 const p = s.presets[name];
                 if (validName(name) && p && typeof p === 'object' && p.state && typeof p.state === 'object') {
                     out.presets[name] = { state: p.state, savedAt: typeof p.savedAt === 'string' ? p.savedAt : null };
+                    // Saved copies are marked so they're never mistaken for an older version's named plans
+                    if (p.copy === true) out.presets[name].copy = true;
                 }
             }
         }
@@ -98,7 +101,7 @@
                 const label = `${name} (${o.deviceLabel || 'this device'})`.slice(0, 80);
                 let copy = label, i = 2;
                 while (local.presets[copy] || remote.presets[copy] || presets[copy]) copy = `${label} ${i++}`;
-                presets[copy] = { state: local.presets[name].state, savedAt: now };
+                presets[copy] = { state: local.presets[name].state, savedAt: now, copy: true };
                 keepRemote[name] = true;
                 renamed.push({ from: name, to: copy });
             }
@@ -118,5 +121,48 @@
         return { data, localChanged: key !== canonical(local), remoteChanged: key !== canonical(remote), stashed, renamed };
     }
 
-    root.SyncCore = { merge, canonical, clean, validName };
+    /**
+     * Older versions kept named plans ("2027 plan"); this version keeps one entry per year ("year:2027")
+     * plus saved copies (marked copy: true). Folds any older named plans into their years:
+     * - a year with no entry takes the plan whose name mentions the year, else the newest;
+     * - a year that has an entry only takes an older-version plan that was saved more recently.
+     * Plans that end up identical to their year are removed, with the deletion dated at the plan's own
+     * save time — so a newer save of that plan on another device still wins the merge and gets folded
+     * on the next pass. The rest become saved copies. Safe to run on every sync (no-op when done).
+     */
+    function foldIntoYears(snapshot) {
+        const s = clean(snapshot);
+        const presets = Object.assign({}, s.presets);
+        const deleted = Object.assign({}, s.deleted);
+        const yearOf = k => String(presets[k].state.taxYear || '');
+        const legacy = Object.keys(presets).filter(k => !YEAR_KEY.test(k) && !presets[k].copy && /^\d{4}$/.test(yearOf(k)));
+        if (!legacy.length) return { data: s, changed: false };
+        const byYear = {};
+        for (const k of legacy) (byYear[yearOf(k)] = byYear[yearOf(k)] || []).push(k);
+        for (const y of Object.keys(byYear)) {
+            const key = 'year:' + y;
+            const list = byYear[y];
+            const newest = list.slice().sort((a, b) => time(presets[b].savedAt) - time(presets[a].savedAt))[0];
+            if (!presets[key]) {
+                const pick = list.slice().sort((a, b) => (Number(b.includes(y)) - Number(a.includes(y))) || (time(presets[b].savedAt) - time(presets[a].savedAt)))[0];
+                presets[key] = { state: presets[pick].state, savedAt: presets[pick].savedAt };
+            } else if (time(presets[newest].savedAt) > time(presets[key].savedAt)) {
+                presets[key] = { state: presets[newest].state, savedAt: presets[newest].savedAt };
+            }
+            delete deleted[key];
+            const yearState = canonical(presets[key].state);
+            for (const k of list) {
+                if (canonical(presets[k].state) === yearState) {
+                    const at = presets[k].savedAt || new Date(0).toISOString();
+                    if (!deleted[k] || time(deleted[k]) < time(at)) deleted[k] = at;
+                    delete presets[k];
+                } else {
+                    presets[k] = { state: presets[k].state, savedAt: presets[k].savedAt, copy: true };
+                }
+            }
+        }
+        return { data: { current: s.current, presets, deleted }, changed: true };
+    }
+
+    root.SyncCore = { merge, canonical, clean, validName, foldIntoYears };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,4 @@
+# Local test data (may contain real numbers) - never publish
+tmp-test/
+*.local.json
+
